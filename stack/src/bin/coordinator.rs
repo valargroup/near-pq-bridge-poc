@@ -131,10 +131,10 @@ impl Server {
     fn take_spare(&self) -> Res<Arc<Session>> {
         let mut spares = self.spares.lock().map_err(text)?;
         let ready = spares.iter().position(|spare| spare.is_ready());
-        if spares.is_empty() {
-            return self.start();
+        match ready.or_else(|| spares.iter().position(|spare| spare.is_busy())) {
+            Some(at) => Ok(spares.remove(at)),
+            None => self.start(),
         }
-        Ok(spares.remove(ready.unwrap_or(0)))
     }
 
     /// Sets up more bridges if there are too few.
