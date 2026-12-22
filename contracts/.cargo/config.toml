@@ -1,0 +1,6 @@
+# Rebuild std for the contract wasm so it can use the immediate-abort panic
+# strategy (see WASM_ENV in the Makefile). Cargo reads this table only when
+# RUSTC_BOOTSTRAP=1 is set, which the wasm builds do; host builds and tests on
+# the stable toolchain ignore it.
+[unstable]
+build-std = ["std", "panic_abort"]

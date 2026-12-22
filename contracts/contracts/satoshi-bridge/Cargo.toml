@@ -1,0 +1,74 @@
+[package]
+name = "satoshi-bridge"
+version = "0.9.12"
+edition.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[package.metadata.near.reproducible_build]
+image = "sourcescan/cargo-near:0.21.1-rust-1.96.0"
+image_digest = "sha256:ccb22bb4e677ed022d8b9d1aa1b32f0af52dd0471ef1c32e48dedbf68ee6ee17"
+passed_env = []
+container_build_command = [
+    "cargo",
+    "near",
+    "build",
+    "non-reproducible-wasm",
+    "--locked",
+    "--no-abi",
+]
+
+# The bridge rebuilds std for immediate-abort panics (see the Makefile), which
+# needs rust-src. The build image does not ship it, and cargo-near pins
+# RUSTUP_TOOLCHAIN so rust-toolchain.toml components are not installed, so the
+# container command adds it before building.
+[package.metadata.near.reproducible_build.variant.bitcoin]
+container_build_command = ["bash", "-c", "rustup component add rust-src && exec \"$@\"", "--", "cargo", "near", "build", "non-reproducible-wasm", "--locked", "--no-abi", "--no-default-features", "--features", "bitcoin", "--env", "RUSTFLAGS=-C link-arg=-s -Zunstable-options -Cpanic=immediate-abort", "--env", "RUSTC_BOOTSTRAP=1"]
+
+[package.metadata.near.reproducible_build.variant.zcash]
+container_build_command = ["bash", "-c", "rustup component add rust-src && exec \"$@\"", "--", "cargo", "near", "build", "non-reproducible-wasm", "--locked", "--no-abi", "--no-default-features", "--features", "zcash", "--env", "RUSTFLAGS=-C link-arg=-s -Zunstable-options -Cpanic=immediate-abort", "--env", "RUSTC_BOOTSTRAP=1"]
+
+[dependencies]
+near-sdk.workspace = true
+near-contract-standards.workspace = true
+bitcoin.workspace = true
+hex.workspace = true
+near-plugins.workspace = true
+omni-utils.workspace = true
+k256 = "0.13.1"
+sha3.workspace = true
+zcash_primitives = { version = "=0.32.0-pre.1", default-features = false, optional = true }
+zcash_transparent = { version = "=0.13.0-pre.1", optional = true }
+orchard = { version = "=0.17.0-pre.0", default-features = false, optional = true }
+sapling-crypto = { version = "=0.10.0-pre.0", default-features = false, optional = true }
+zcash_script = { version = "=0.7.0-pre.0", default-features = false, features = ["std"], optional = true }
+blake2b_simd = { version = "1", default-features = false, optional = true }
+zcash_protocol = { version = "=0.12.0-pre.1" }
+zcash_address = { version = "=0.15.0-pre.1" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.2.12", features = ["custom"] }
+
+[dev-dependencies]
+crypto-shared = { git = "https://github.com/near/mpc_old", rev = "0afee9004a1b1c3386940e60c28cff7cf1b5978c" }
+near-sdk = { workspace = true, features = ["unit-testing"] }
+near-workspaces = { version = "0.22", features = ["unstable"] }
+tokio = { version = "1.12.0", features = ["full"] }
+# Must match the `rand_core` major version used by `orchard`.
+rand = "0.10"
+hex = "0.4"
+bs58 = "0.5"
+near-account-id-v1 = { package = "near-account-id", version = "1" }
+# Hand-encodes Unified Addresses in tests (ZIP 316), bypassing zcash_address checks.
+f4jumble = "0.1"
+
+[features]
+default = []
+zcash = ["zcash_primitives", "zcash_transparent", "orchard", "sapling-crypto", "zcash_script", "blake2b_simd"]
+bitcoin = []
+# Orchard proving circuit, needed only by the test fixtures that generate
+# bundles. Kept out of `zcash` so it never reaches the wasm build.
+test-fixtures = ["orchard?/circuit"]
