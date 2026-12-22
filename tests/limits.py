@@ -29,7 +29,7 @@ def refused(reply, why):
 
 
 first = request("/api/sessions", {}, "192.0.2.1")["id"]
-refused(request("/api/sessions", {}, "192.0.2.1"), "already have open sessions")
+refused(request("/api/sessions", {}, "192.0.2.1"), "already open from your network")
 second = request("/api/sessions", {}, "192.0.2.2")["id"]
 refused(request("/api/sessions", {}, "192.0.2.3"), "demo is full")
 print("  limits: ok", flush=True)
@@ -52,6 +52,17 @@ for action, body in {
         assert view["operations"][-1]["status"] == "failed", action
 assert "error" in request(f"{path}/compare", {"count": 11}, "192.0.2.1")
 print("  bad requests: ok", flush=True)
+
+# A session whose page was closed gives its place to its visitor's next one.
+while request(f"/api/sessions/{second}")["busy"]:
+    time.sleep(0.5)
+refused(request("/api/sessions", {}, "192.0.2.2"), "already open from your network")
+time.sleep(32)
+assert "error" not in request(path), "a session in use ended"
+newer = request("/api/sessions", {}, "192.0.2.2")["id"]
+refused(request(f"/api/sessions/{second}"), "has ended")
+second = newer
+print("  a closed page gives its place to the next one: ok", flush=True)
 
 # Only the first session is looked at, so only the second one ends.
 start = time.time()

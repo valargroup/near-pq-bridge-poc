@@ -36,6 +36,9 @@ struct Config {
     idle_minutes: u64,
 }
 
+/// An open page asks about its session every five seconds, so after this long nobody has it open.
+const UNWATCHED: Duration = Duration::from_secs(30);
+
 struct Server {
     world: Arc<World>,
     config: Config,
@@ -95,7 +98,22 @@ impl Server {
             .filter(|(owner, _)| owner == client)
             .count();
         if own >= self.config.max_sessions_per_visitor {
-            return Err("you already have open sessions; close one or wait an hour".to_owned());
+            // A closed page does not end its session, so its place goes to the new one.
+            let unwatched = sessions
+                .iter()
+                .filter(|(_, (owner, session))| owner == client && !session.is_busy())
+                .map(|(id, (_, session))| (unseen(session), id.clone()))
+                .max()
+                .filter(|(time, _)| *time >= UNWATCHED);
+            let Some((_, id)) = unwatched else {
+                return Err(format!(
+                    "{own} bridges are already open from your network; close the page of one, \
+                     wait half a minute and try again"
+                ));
+            };
+            if let Some((_, session)) = sessions.remove(&id) {
+                thread::spawn(move || session.forget());
+            }
         }
         if sessions.len() >= self.config.max_sessions {
             return Err("the demo is full right now; try again later".to_owned());
@@ -122,10 +140,7 @@ impl Server {
         let idle = Duration::from_secs(self.config.idle_minutes * 60);
         let ended: Vec<Arc<Session>> = {
             let mut sessions = self.sessions.lock().map_err(text)?;
-            let is_idle = |session: &Session| {
-                let seen = session.seen.lock().map_or(idle, |seen| seen.elapsed());
-                seen >= idle && !session.is_busy()
-            };
+            let is_idle = |session: &Session| unseen(session) >= idle && !session.is_busy();
             let ids: Vec<String> = sessions
                 .iter()
                 .filter(|(_, (_, session))| is_idle(session))
@@ -138,6 +153,14 @@ impl Server {
         ended.iter().for_each(|session| session.forget());
         Ok(())
     }
+}
+
+/// How long ago somebody last looked at a session.
+fn unseen(session: &Session) -> Duration {
+    session
+        .seen
+        .lock()
+        .map_or(Duration::MAX, |seen| seen.elapsed())
 }
 
 /// Waits for a service that is still starting.
