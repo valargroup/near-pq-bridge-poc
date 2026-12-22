@@ -17,6 +17,7 @@ use crate::{
     Res,
     approved::{self, Approved, Lock, amount},
     chain::{Chain, Mined},
+    explain::{Names, explain},
     http::post,
     near::{Call, NEAR, Near, Outcome},
     text,
@@ -389,13 +390,52 @@ impl Session {
         })
     }
 
+    /// One transaction, with its bytes and what they mean.
     pub fn transaction(&self, txid: &str) -> Res<Value> {
+        let mut tx = {
+            let state = self.state();
+            let tx = state.transactions.get(txid);
+            tx.cloned().ok_or("unknown transaction")?
+        };
+        let bytes = hex::decode(tx["hex"].as_str().unwrap_or_default()).map_err(text)?;
+        tx["decoded"] = explain(&bytes, &self.names()?)?;
+        Ok(tx)
+    }
+
+    /// The addresses, keys and coins of this session, as the page calls them.
+    fn names(&self) -> Res<Names> {
+        let mut names = Names::default();
+        let committees = self.committees()?;
+        for (index, (committee, _)) in committees.iter().enumerate() {
+            let of = match committees.len() {
+                1 => String::new(),
+                _ => format!(" of committee {}", index + 1),
+            };
+            let vault = committee.commitment(None);
+            names.places.insert(vault, format!("the vault{of}"));
+            for (account, owner) in [
+                (self.account.clone(), "the operator's"),
+                (format!("alice.{}", self.account), "Alice's"),
+                (format!("bob.{}", self.account), "Bob's"),
+            ] {
+                let message = json!({ "recipient_id": account }).to_string();
+                let tag = zec::deposit_tag(message.as_bytes());
+                let place = format!("{owner} deposit address{of}");
+                names.places.insert(committee.commitment(Some(&tag)), place);
+            }
+        }
         let state = self.state();
-        state
-            .transactions
-            .get(txid)
-            .cloned()
-            .ok_or("unknown transaction".to_owned())
+        for (person, wallet) in &state.wallets {
+            let name = if person == "alice" { "Alice" } else { "Bob" };
+            let place = format!("{name}'s own Zcash wallet");
+            names.places.insert(wallet.commitment, place);
+        }
+        names.operators.clone_from(&state.owners);
+        for tx in state.transactions.values() {
+            let bytes = hex::decode(tx["hex"].as_str().unwrap_or_default()).map_err(text)?;
+            names.learn(&bytes)?;
+        }
+        Ok(names)
     }
 
     /// Makes every operator forget this session's keys.
@@ -935,10 +975,9 @@ impl Session {
             "zcash_tx": txid, "bytes": bytes.len(), "fee": approved.fee, "signatures": made,
         }));
         let mined = self.settle(progress, txid)?;
-        let lock = &approved.locks[0];
         let more = json!({
             "fee": approved.fee, "inputs": approved.locks.len(), "signatures": made,
-            "shared": shared, "script": hex::encode(committee.body(lock.tag.as_ref())),
+            "shared": shared,
         });
         self.record(txid, title, &bytes, &mined, more);
 

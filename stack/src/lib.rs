@@ -2,6 +2,7 @@
 //! signers and the coordinator.
 pub mod approved;
 pub mod chain;
+pub mod explain;
 pub mod http;
 pub mod near;
 pub mod node;

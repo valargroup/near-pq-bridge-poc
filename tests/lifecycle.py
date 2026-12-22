@@ -177,6 +177,15 @@ def main():
         full = request(f"{bridge.path}/tx/{tx['txid']}")
         assert len(full["hex"]) == 2 * tx["bytes"]
         assert tx["near_tx"] and tx["block"]
+        said = full["decoded"]
+        spent = sum(coin["value"] for coin in said["inputs"])
+        assert spent == sum(coin["value"] for coin in said["outputs"]) + said["fee"], said
+        places = [coin["place"] for coin in said["inputs"] + said["outputs"]]
+        assert "an address outside this demo" not in places, places
+        if tx.get("signatures"):
+            assert said["fee"] == tx["fee"] and len(said["inputs"]) == tx["inputs"]
+            assert sum(len(coin.get("signers", [])) for coin in said["inputs"]) == tx["signatures"]
+            assert None not in said["inputs"][0]["signers"]
     print("PASS")
 
 
