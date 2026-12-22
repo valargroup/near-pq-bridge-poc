@@ -39,8 +39,11 @@ struct Config {
 /// An open page asks about its session every five seconds, so after this long nobody has it open.
 const UNWATCHED: Duration = Duration::from_secs(30);
 
-/// How many bridges are set up in advance.
-const SPARES: usize = 4;
+/// How many bridges are set up in advance: enough for every place to be taken at the same moment.
+const SPARES: usize = 20;
+
+/// How many of them are set up at the same time. More would slow down the visitors.
+const SPARES_AT_ONCE: usize = 4;
 
 struct Server {
     world: Arc<World>,
@@ -76,8 +79,12 @@ impl Server {
     }
 
     fn status(&self) -> Res<Value> {
+        let spares = self.spares.lock().map_err(text)?;
+        let prepared = spares.iter().filter(|spare| spare.is_ready()).count();
+        drop(spares);
         Ok(json!({
             "ok": true,
+            "prepared": prepared,
             "sessions": self.sessions.lock().map_err(text)?.len(),
             "max_sessions": self.config.max_sessions,
             "zcash_height": self.world.chain.node.height()?,
@@ -120,19 +127,30 @@ impl Server {
         Ok(json!({ "id": id }))
     }
 
-    /// Takes the bridge that is furthest along, and starts others to have enough again.
+    /// Takes a bridge that is ready, or else the one that is furthest along.
     fn take_spare(&self) -> Res<Arc<Session>> {
+        let mut spares = self.spares.lock().map_err(text)?;
+        let ready = spares.iter().position(|spare| spare.is_ready());
+        if spares.is_empty() {
+            return self.start();
+        }
+        Ok(spares.remove(ready.unwrap_or(0)))
+    }
+
+    /// Sets up more bridges if there are too few.
+    fn prepare(&self) -> Res<()> {
         let mut spares = self.spares.lock().map_err(text)?;
         // One that failed gives its keys back.
         let failed = spares.extract_if(.., |spare| !spare.is_busy() && !spare.is_ready());
         for spare in failed {
             thread::spawn(move || spare.forget());
         }
-        while spares.len() <= SPARES {
+        let mut busy = spares.iter().filter(|spare| spare.is_busy()).count();
+        while spares.len() < SPARES && busy < SPARES_AT_ONCE {
             spares.push(self.start()?);
+            busy += 1;
         }
-        let ready = spares.iter().position(|spare| !spare.is_busy());
-        Ok(spares.remove(ready.unwrap_or(0)))
+        Ok(())
     }
 
     fn start(&self) -> Res<Arc<Session>> {
@@ -252,10 +270,16 @@ fn main() -> Res<()> {
         sessions: Mutex::default(),
         spares: Mutex::default(),
     });
-    for _ in 0..SPARES {
-        let spare = server.start()?;
-        server.spares.lock().map_err(text)?.push(spare);
-    }
+    server.prepare()?;
+    let builder = server.clone();
+    thread::spawn(move || {
+        loop {
+            thread::sleep(Duration::from_secs(1));
+            if let Err(error) = builder.prepare() {
+                eprintln!("setting up bridges: {error}");
+            }
+        }
+    });
     let cleaner = server.clone();
     thread::spawn(move || {
         loop {
