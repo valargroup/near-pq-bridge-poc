@@ -44,10 +44,14 @@ mv "$data/near/config.new" "$data/near/config.json"
 "$bin/near-sandbox" --home "$data/near" run >> "$data/near.log" 2>&1 &
 pids+=($!)
 
+# Signers make keys on every core. On Linux they lower that work's priority themselves; elsewhere
+# the whole signer gets it, or the NEAR node starves while it starts.
+first=
+[ "$(uname -s)" = Linux ] || first="nice -n 19"
 signers=()
 for n in $(seq 1 20); do
   signer_port=$((port + 10 + n))
-  "$bin/signer" "$signer_port" "http://127.0.0.1:$near_port" > "$data/signer-$n.log" 2>&1 &
+  $first "$bin/signer" "$signer_port" "http://127.0.0.1:$near_port" > "$data/signer-$n.log" 2>&1 &
   pids+=($!)
   signers+=("http://127.0.0.1:$signer_port")
 done
