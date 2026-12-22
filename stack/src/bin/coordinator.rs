@@ -123,7 +123,11 @@ impl Server {
     /// Takes the bridge that is furthest along, and starts others to have enough again.
     fn take_spare(&self) -> Res<Arc<Session>> {
         let mut spares = self.spares.lock().map_err(text)?;
-        spares.retain(|spare| spare.is_busy() || spare.is_ready());
+        // One that failed gives its keys back.
+        let failed = spares.extract_if(.., |spare| !spare.is_busy() && !spare.is_ready());
+        for spare in failed {
+            thread::spawn(move || spare.forget());
+        }
         while spares.len() <= SPARES {
             spares.push(self.start()?);
         }
