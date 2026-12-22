@@ -2,8 +2,12 @@
 
 A demo of NEAR's Zcash bridge whose coins are held by an 11-of-16 multisig of Bonsai keys, with
 no ECC key. It runs NEAR's own contracts on a private NEAR chain and an unmodified Zakura node on
-a private Zcash chain. The page is `bonsai.zakura.com/mpc-multi-sig`, and its source is in
-`valargroup/pq-transparent`.
+a private Zcash chain.
+
+- **Try it:** [bonsai.zakura.com/mpc-multi-sig](https://bonsai.zakura.com/mpc-multi-sig)
+- **Results:** [evidence/](evidence/) has the raw output of every check, and what each one shows.
+- **Our change to NEAR's contract:** [committee.rs](contracts/contracts/satoshi-bridge/src/zcash_utils/committee.rs)
+  has most of it.
 
 This is a proof of concept. The coins are worthless, one machine runs every signer, blocks are
 mined without proof of work, and nothing here is audited.
@@ -31,14 +35,15 @@ mined without proof of work, and nothing here is audited.
 
 | Folder | What it holds |
 | --- | --- |
-| `contracts/` | NEAR's `btc-bridge` at `de9e030b` with our change (MIT, see `contracts/LICENSE`). The change is behind the `demo-chain` feature; most of it is in `zcash_utils/committee.rs`. |
+| `contracts/` | NEAR's [btc-bridge](https://github.com/Near-One/btc-bridge/tree/de9e030b) at `de9e030b` with our change (MIT, see `contracts/LICENSE`). The change is behind the `demo-chain` feature; most of it is in `zcash_utils/committee.rs`. |
 | `stack/` | The signer, and the coordinator that serves the page, relays headers and mines blocks |
-| `deploy/` | Runs the demo here or on the server |
+| `deploy/` | Runs the demo here or on [the server](deploy/README.md) |
 | `scripts/` | Gets the nodes into `bin/` and builds the contracts into `res/` |
 | `tests/` | End-to-end tests against a running demo |
+| `evidence/` | Raw output of the tests and measurements |
 
-NEAR's light client has no licence, so its source is fetched at a pinned commit and must not be
-added to this repository.
+NEAR's [light client](https://github.com/Near-One/btc-light-client-contract/tree/ac30f6a) has no
+licence, so its source is fetched at a pinned commit and must not be added to this repository.
 
 ## Run it
 
@@ -56,4 +61,4 @@ python3 tests/lifecycle.py        # every operation, checking the books after ea
 python3 tests/compare.py 100      # 100 coins, signed separately and together
 ```
 
-`tests/limits.py` says how to start a demo for it.
+`tests/rehearse.py` plays many visitors at once. `tests/limits.py` says how to start a demo for it.

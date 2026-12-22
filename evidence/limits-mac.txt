@@ -1,0 +1,4 @@
+  limits: ok
+  bad requests: ok
+  a closed page gives its place to the next one: ok
+  idle session ended, and its place is free: ok

@@ -1,0 +1,261 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+   Compiling typenum v1.20.1
+   Compiling crunchy v0.2.4
+   Compiling byteorder v1.5.0
+   Compiling arrayvec v0.7.6
+   Compiling chacha20 v0.10.0
+   Compiling memuse v0.2.2
+   Compiling zcash_protocol v0.12.0-pre.1 (./contracts/vendor/zcash_protocol)
+   Compiling hex-conservative v0.2.2
+   Compiling blake2b_simd v1.0.4
+   Compiling rand v0.10.1
+   Compiling bitcoin_hashes v0.14.100
+   Compiling f4jumble v0.1.2
+   Compiling generic-array v0.14.7
+   Compiling uint v0.9.5
+   Compiling zeropool-bn v0.5.11
+   Compiling tokio-retry v0.3.2
+   Compiling primitive-types v0.10.1
+   Compiling secp256k1 v0.29.1
+   Compiling base58ck v0.1.100
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling sec1 v0.7.3
+   Compiling crypto-bigint v0.5.5
+   Compiling digest v0.10.7
+   Compiling sha2 v0.10.9
+   Compiling signature v2.2.0
+   Compiling curve25519-dalek v4.1.3
+   Compiling blake2 v0.10.6
+   Compiling sha3 v0.10.9
+   Compiling ed25519 v2.2.3
+   Compiling near-primitives-core v0.36.0
+   Compiling bs58 v0.5.1
+   Compiling wasmtime-environ v45.0.2
+   Compiling hmac v0.12.1
+   Compiling rfc6979 v0.4.0
+   Compiling ed25519-dalek v2.2.0
+   Compiling ripemd v0.1.3
+   Compiling near-crypto v0.36.0
+   Compiling elliptic-curve v0.13.8
+   Compiling near-parameters v0.36.0
+   Compiling near-fmt v0.36.0
+   Compiling near-crypto-hash v0.1.0
+   Compiling cargo-near-build v0.11.3
+   Compiling ecdsa v0.16.9
+   Compiling near-sdk-env v0.1.0
+   Compiling primeorder v0.13.6
+   Compiling near-o11y v0.36.0
+   Compiling near-global-contracts v0.1.1
+   Compiling p256 v0.13.2
+   Compiling k256 v0.13.4
+   Compiling zcash_address v0.15.0-pre.1
+   Compiling bitcoin v0.32.100
+   Compiling near-primitives v0.36.0
+   Compiling near-sdk-core v4.1.1
+   Compiling wasmtime-internal-unwinder v45.0.2
+   Compiling wasmtime-internal-cranelift v45.0.2
+   Compiling winch-codegen v45.0.2
+   Compiling wasmtime-internal-winch v45.0.2
+   Compiling wasmtime v45.0.2
+   Compiling near-chain-configs v0.36.0
+   Compiling near-jsonrpc-primitives v0.36.0
+   Compiling near-vm-runner v0.36.0
+   Compiling near-jsonrpc-client v0.21.1
+   Compiling near-workspaces v0.22.2
+   Compiling near-sdk v5.28.0
+   Compiling near-contract-standards v5.28.0
+   Compiling crypto-shared v0.1.0 (https://github.com/near/mpc_old?rev=0afee9004a1b1c3386940e60c28cff7cf1b5978c#0afee900)
+   Compiling omni-utils v0.1.0 (https://github.com/near-one/omni-utils?rev=f9bc3ea4a72e97f02660b8f1c0b2f79a9fbde3a4#f9bc3ea4)
+   Compiling near-plugins v0.5.2
+   Compiling satoshi-bridge v0.9.12 (./contracts/contracts/satoshi-bridge)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 05s
+warning: the following packages contain code that will be rejected by a future version of Rust: wasmparser v0.78.2
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+────────────
+ Nextest run ID 0ff3c5d2-1f26-479d-a1ef-3368951b2b67 with nextest profile: default
+    Starting 174 tests across 17 binaries
+        PASS [   0.021s] (  1/174) satoshi-bridge block_amount_ring::tests::bump_overflow_saturates
+        PASS [   0.022s] (  2/174) satoshi-bridge bitcoin_utils::psbt_wrapper::tests::test_shared_cache_sighashes_match_per_input_sighashes
+        PASS [   0.025s] (  3/174) satoshi-bridge block_amount_ring::tests::anchor_height_is_the_top_recorded_block
+        PASS [   0.016s] (  4/174) satoshi-bridge block_amount_ring::tests::bump_then_get_returns_amount
+        PASS [   0.017s] (  5/174) satoshi-bridge block_amount_ring::tests::bumping_newer_block_same_slot_evicts_older
+        PASS [   0.018s] (  6/174) satoshi-bridge block_amount_ring::tests::bumping_older_block_when_newer_present_returns_none
+        PASS [   0.016s] (  7/174) satoshi-bridge block_amount_ring::tests::bumping_same_height_accumulates
+        PASS [   0.015s] (  8/174) satoshi-bridge block_amount_ring::tests::capacity_one_works
+        PASS [   0.089s] (  9/174) satoshi-bridge block_amount_ring::tests::block_deeper_than_the_widest_window_is_unconstrained
+        PASS [   0.078s] ( 10/174) satoshi-bridge block_amount_ring::tests::consecutive_blocks_cannot_reuse_the_low_tier
+        PASS [   0.077s] ( 11/174) satoshi-bridge block_amount_ring::tests::consecutive_blocks_pass_once_the_shared_window_is_deep_enough
+        PASS [   0.079s] ( 12/174) satoshi-bridge block_amount_ring::tests::dao_resize::remove_confirmations_strategy_shrinks_ring_keeping_newer_on_collision
+        PASS [   0.084s] ( 13/174) satoshi-bridge block_amount_ring::tests::dao_resize::set_confirmations_strategy_middle_tier_keeps_ring
+        PASS [   0.086s] ( 14/174) satoshi-bridge block_amount_ring::tests::dao_resize::set_confirmations_strategy_resizes_ring_and_preserves_entries
+        PASS [   0.031s] ( 15/174) satoshi-bridge block_amount_ring::tests::distinct_heights_in_distinct_slots_do_not_interfere
+        PASS [   0.084s] ( 16/174) satoshi-bridge block_amount_ring::tests::dao_resize::update_config_deltas_resize_ring
+        PASS [   0.092s] ( 17/174) satoshi-bridge block_amount_ring::tests::dao_resize::update_config_without_capacity_inputs_keeps_ring
+        PASS [   0.093s] ( 18/174) satoshi-bridge block_amount_ring::tests::get_required_confirmations_checks_every_window_against_its_own_tier
+        PASS [   0.088s] ( 19/174) satoshi-bridge block_amount_ring::tests::get_required_confirmations_includes_relayer_delta
+        PASS [   0.109s] ( 20/174) satoshi-bridge block_amount_ring::tests::evicted_block_counts_as_saturated_when_the_tip_drops
+        PASS [   0.104s] ( 21/174) satoshi-bridge block_amount_ring::tests::get_required_confirmations_applies_tier_to_rolling_window
+        PASS [   0.016s] ( 22/174) satoshi-bridge block_amount_ring::tests::get_returns_none_for_height_below_used_slot
+        PASS [   0.015s] ( 23/174) satoshi-bridge block_amount_ring::tests::get_returns_zero_for_unrecorded_height_above_used_slot
+        PASS [   0.015s] ( 24/174) satoshi-bridge block_amount_ring::tests::new_ring_is_empty
+        PASS [   0.014s] ( 25/174) satoshi-bridge block_amount_ring::tests::new_with_zero_capacity_panics
+        PASS [   0.073s] ( 26/174) satoshi-bridge block_amount_ring::tests::relayer_delta_widens_the_window_and_the_requirement
+        PASS [   0.071s] ( 27/174) satoshi-bridge block_amount_ring::tests::required_confirmations_counts_a_recorded_block_above_the_deposit
+        PASS [   0.070s] ( 28/174) satoshi-bridge block_amount_ring::tests::required_confirmations_for_an_evicted_block_is_the_widest_tier
+        PASS [   0.013s] ( 29/174) satoshi-bridge block_amount_ring::tests::resize_grow_no_collisions_when_new_cap_geq_height_range
+        PASS [   0.013s] ( 30/174) satoshi-bridge block_amount_ring::tests::resize_grow_preserves_all_entries
+        PASS [   0.014s] ( 31/174) satoshi-bridge block_amount_ring::tests::resize_preserves_cumulative_within_kept_block
+        PASS [   0.013s] ( 32/174) satoshi-bridge block_amount_ring::tests::resize_same_capacity_is_noop
+        PASS [   0.012s] ( 33/174) satoshi-bridge block_amount_ring::tests::resize_shrink_keeps_newer_block_on_collision
+        PASS [   0.013s] ( 34/174) satoshi-bridge block_amount_ring::tests::resize_shrink_drops_only_collided_entries
+        PASS [   0.013s] ( 35/174) satoshi-bridge block_amount_ring::tests::resize_to_zero_panics
+        PASS [   0.012s] ( 36/174) satoshi-bridge block_amount_ring::tests::unbump_ignores_evicted_block
+        PASS [   0.012s] ( 37/174) satoshi-bridge block_amount_ring::tests::unbump_empty_slot_is_noop
+        PASS [   0.011s] ( 38/174) satoshi-bridge block_amount_ring::tests::unbump_reverts_bump
+        PASS [   0.012s] ( 39/174) satoshi-bridge block_amount_ring::tests::unbump_underflow_saturates
+        PASS [   0.011s] ( 40/174) satoshi-bridge btc_light_client::deposit::tests::test_already_set_utxo_id_injection
+        PASS [   0.012s] ( 41/174) satoshi-bridge btc_light_client::deposit::tests::test_duplicated_utxo_id_injection
+        PASS [   0.012s] ( 42/174) satoshi-bridge btc_light_client::deposit::tests::test_utxo_id_injection
+        PASS [   0.012s] ( 43/174) satoshi-bridge btc_light_client::tests::parse_coinbase_tx_id_accepts_coinbase_txid
+        PASS [   0.013s] ( 44/174) satoshi-bridge btc_light_client::tests::parse_coinbase_tx_id_rejects_coinbase_tx_prefix
+        PASS [   0.061s] ( 45/174) satoshi-bridge block_amount_ring::tests::window_near_genesis_includes_block_zero
+        PASS [   0.053s] ( 46/174) satoshi-bridge config::tests::test_confirmations_strategy_duplicate_bound_panics
+        PASS [   0.073s] ( 47/174) satoshi-bridge config::tests::test_config_update_changes_only_specified_field
+        PASS [   0.081s] ( 48/174) satoshi-bridge config::tests::test_get_confirmations_max_fallback_is_max_tier
+        PASS [   0.088s] ( 49/174) satoshi-bridge config::tests::test_min_deposit_amount_not_above_deposit_fee_min_panics
+        PASS [   0.079s] ( 50/174) satoshi-bridge config::tests::test_risk_limits_shift_tiers_by_one_and_by_delta
+        PASS [   0.086s] ( 51/174) satoshi-bridge config::tests::test_set_confirmations_strategy_non_monotonic_panics
+        PASS [   0.017s] ( 52/174) satoshi-bridge kdf::tests::test_derive_epsilon_matches_crypto_shared
+        PASS [   0.085s] ( 53/174) satoshi-bridge config::tests::test_set_confirmations_strategy_over_100_panics
+        PASS [   0.082s] ( 54/174) satoshi-bridge config::tests::test_set_confirmations_strategy_updates_config
+        PASS [   0.036s] ( 55/174) satoshi-bridge kdf::tests::test_derive_key_matches_crypto_shared
+        PASS [   0.017s] ( 56/174) satoshi-bridge kdf::tests::test_near_public_key_to_affine_point_matches_crypto_shared
+        PASS [   0.016s] ( 57/174) satoshi-bridge network::tests::test_parse_address
+        PASS [   0.029s] ( 58/174) satoshi-bridge network::tests::test_from_pubkey
+        PASS [   0.019s] ( 59/174) satoshi-bridge network::tests::test_parse_rejects_wrong_network_hrp
+        PASS [   0.018s] ( 60/174) satoshi-bridge network::tests::test_parse_tex_address
+        PASS [   0.017s] ( 61/174) satoshi-bridge network::tests::test_parse_unified_address_with_pq_receiver
+        PASS [   0.021s] ( 62/174) satoshi-bridge network::tests::test_parse_uppercase_bech32_address
+        PASS [   0.015s] ( 63/174) satoshi-bridge network::tests::test_parse_zcash_p2sh_address
+        PASS [   0.078s] ( 64/174) satoshi-bridge unit::post_action::extend_post_action_msg_templates::test_empty_templates
+        PASS [   0.076s] ( 65/174) satoshi-bridge unit::post_action::extend_post_action_msg_templates::test_need_dao_role
+        PASS [   0.076s] ( 66/174) satoshi-bridge unit::post_action::extend_post_action_msg_templates::test_need_one_yocto
+        PASS [   0.079s] ( 67/174) satoshi-bridge unit::post_action::extend_post_action_msg_templates::test_succeeded
+        PASS [   0.078s] ( 68/174) satoshi-bridge unit::post_action::extend_post_action_msg_templates::test_templates_is_exist
+        PASS [   0.077s] ( 69/174) satoshi-bridge unit::post_action::remove_post_action_msg_templates::test_empty_templates
+        PASS [   0.075s] ( 70/174) satoshi-bridge unit::post_action::remove_post_action_msg_templates::test_need_dao_role
+        PASS [   0.088s] ( 71/174) satoshi-bridge unit::post_action::remove_post_action_msg_templates::test_invalid_contract_id1
+        PASS [   0.091s] ( 72/174) satoshi-bridge unit::post_action::remove_post_action_msg_templates::test_invalid_contract_id2
+        PASS [   0.076s] ( 73/174) satoshi-bridge unit::post_action::remove_post_action_msg_templates::test_need_one_yocto
+        PASS [   0.077s] ( 74/174) satoshi-bridge unit::post_action::remove_post_action_msg_templates::test_succeeded
+        PASS [   0.076s] ( 75/174) satoshi-bridge unit::post_action::remove_post_action_msg_templates::test_templates_is_not_exist
+        PASS [   0.015s] ( 76/174) satoshi-bridge unit::post_action::test_is_structure_equal
+        PASS [   0.015s] ( 77/174) satoshi-bridge unit::utils::test_bool_result_size_fits_constant
+        PASS [   0.015s] ( 78/174) satoshi-bridge unit::utils::test_ft_transfer_call_result_size_fits_constant
+        PASS [   0.015s] ( 79/174) satoshi-bridge unit::utils::test_public_key_result_size_fits_constant
+        PASS [   0.058s] ( 80/174) satoshi-bridge unit::storage::test_storage_for_deposit
+        PASS [   0.015s] ( 81/174) satoshi-bridge unit::utils::test_signature_result_size_fits_constant
+        PASS [   0.099s] ( 82/174) satoshi-bridge unit::post_action::test_check_deposit_msg
+        PASS [   2.272s] ( 83/174) satoshi-bridge block_amount_ring::tests::required_confirmations_agrees_with_the_check_across_mixed_deltas
+        PASS [  13.234s] ( 84/174) satoshi-bridge::test_batch_sign test_batch_sign_forwards_whole_deposit
+        PASS [  15.794s] ( 85/174) satoshi-bridge::test_batch_sign test_batch_sign_non_sequential_indexes
+        PASS [  19.703s] ( 86/174) satoshi-bridge::test_batch_sign test_batch_sign_mixed_with_single
+        PASS [  15.711s] ( 87/174) satoshi-bridge::test_batch_sign test_batch_sign_partial_then_complete
+        PASS [  13.605s] ( 88/174) satoshi-bridge::test_batch_sign test_batch_sign_paused_with_single
+        PASS [  15.265s] ( 89/174) satoshi-bridge::test_batch_sign test_batch_sign_rejects_bad_requests
+        PASS [  15.614s] ( 90/174) satoshi-bridge::test_batch_sign test_batch_sign_skips_failed_mpc_result
+        SLOW [> 60.000s] (───────) satoshi-bridge::test_batch_sign test_batch_sign_large_transaction
+        PASS [  17.192s] ( 91/174) satoshi-bridge::test_block_limit test_block_deeper_than_the_widest_window_is_unconstrained
+        PASS [  17.475s] ( 92/174) satoshi-bridge::test_block_limit test_consecutive_blocks_cannot_reuse_the_low_tier
+        PASS [  80.618s] ( 93/174) satoshi-bridge::test_batch_sign test_batch_sign_large_transaction
+        SLOW [> 60.000s] (───────) satoshi-bridge::test_batch_sign test_gas_sign_batch
+        SLOW [> 60.000s] (───────) satoshi-bridge::test_batch_sign test_gas_sign_single
+        PASS [  16.329s] ( 94/174) satoshi-bridge::test_block_limit test_failed_safe_mint_does_not_inflate_block_cumulative
+        PASS [  15.557s] ( 95/174) satoshi-bridge::test_block_limit test_low_tier_amount_passes_with_low_tier_confirmations
+        PASS [  14.689s] ( 96/174) satoshi-bridge::test_block_limit test_non_whitelisted_relayer_delta_applies_to_high_tier
+        PASS [  16.398s] ( 97/174) satoshi-bridge::test_block_limit test_mid_amount_requires_high_tier_confirmations
+        PASS [  81.662s] ( 98/174) satoshi-bridge::test_batch_sign test_gas_sign_batch
+        PASS [  85.304s] ( 99/174) satoshi-bridge::test_batch_sign test_gas_sign_single
+        PASS [  19.369s] (100/174) satoshi-bridge::test_block_limit test_ring_grow_preserves_block_cumulative
+        PASS [  20.122s] (101/174) satoshi-bridge::test_block_limit test_ring_grow_undercounts_an_evicted_block
+        PASS [  21.817s] (102/174) satoshi-bridge::test_block_limit test_ring_shrink_merges_collided_blocks
+        PASS [  33.354s] (103/174) satoshi-bridge::test_block_limit test_non_whitelisted_relayer_requires_confirmations_delta
+        PASS [  17.555s] (104/174) satoshi-bridge::test_block_limit test_tier_boundary_amount_falls_into_higher_tier
+        PASS [  20.154s] (105/174) satoshi-bridge::test_block_limit test_same_block_cumulative_amount_escalates_tier
+        PASS [  15.031s] (106/174) satoshi-bridge::test_block_limit test_tier_boundary_update_applies_to_existing_cumulative
+        PASS [  18.558s] (107/174) satoshi-bridge::test_orphaned_rbf_child test_orphaned_cancel_withdraw_child_cleanup
+        PASS [  17.750s] (108/174) satoshi-bridge::test_orphaned_rbf_child test_orphaned_rbf_child_cleanup_after_sibling_rbf_finalized
+        PASS [  17.309s] (109/174) satoshi-bridge::test_orphaned_rbf_child test_orphaned_user_rbf_child_cleanup
+        PASS [  13.772s] (110/174) satoshi-bridge::test_orphaned_rbf_child test_rbf_child_cannot_be_cleared_while_original_pending
+        PASS [   9.586s] (111/174) satoshi-bridge::test_panic_abort test_arithmetic_overflow_still_aborts
+        PASS [  13.315s] (112/174) satoshi-bridge::test_panic_abort test_failed_withdraw_rolls_back_state_and_refunds
+        PASS [  14.694s] (113/174) satoshi-bridge::test_panic_abort test_invalid_sign_index_has_a_message
+        PASS [  12.578s] (114/174) satoshi-bridge::test_refund test_below_min_deposit_can_be_refunded
+        PASS [  11.892s] (115/174) satoshi-bridge::test_refund test_deposit_address_rejects_invalid_refund_address
+        PASS [  11.071s] (116/174) satoshi-bridge::test_refund test_refund_address_matches_deposit_msg
+        PASS [  12.007s] (117/174) satoshi-bridge::test_refund test_refund_address_none_in_deposit_msg
+        PASS [  12.617s] (118/174) satoshi-bridge::test_refund test_refund_address_mismatch
+        PASS [  14.876s] (119/174) satoshi-bridge::test_refund test_refund_after_deposit_fails
+        PASS [  11.633s] (120/174) satoshi-bridge::test_refund test_refund_after_safe_deposit_fails
+        PASS [  15.052s] (121/174) satoshi-bridge::test_refund test_refund_double_request_after_execute
+        PASS [  12.233s] (122/174) satoshi-bridge::test_refund test_refund_duplicate_request
+        PASS [  24.937s] (123/174) satoshi-bridge::test_refund test_refund_basic_flow
+        PASS [   9.640s] (124/174) satoshi-bridge::test_refund test_refund_no_refund_address
+        PASS [  10.328s] (125/174) satoshi-bridge::test_refund test_refund_execute_twice_same_tx
+        PASS [  20.835s] (126/174) satoshi-bridge::test_refund test_refund_execute_twice_different_account
+        PASS [  11.309s] (127/174) satoshi-bridge::test_refund test_refund_operator_skips_timelock
+        PASS [  12.439s] (128/174) satoshi-bridge::test_refund test_refund_race_safe_deposit_wins
+        PASS [  13.476s] (129/174) satoshi-bridge::test_refund test_refund_race_deposit_wins
+        PASS [   9.998s] (130/174) satoshi-bridge::test_refund test_refund_reject
+        PASS [  11.788s] (131/174) satoshi-bridge::test_refund test_refund_reject_then_deposit_succeeds
+        PASS [  10.961s] (132/174) satoshi-bridge::test_refund test_refund_rejects_amount_below_min_change_amount
+        PASS [  10.852s] (133/174) satoshi-bridge::test_refund test_refund_spoofed_refund_address
+        PASS [  13.366s] (134/174) satoshi-bridge::test_refund test_refund_request_survives_reject_during_pending_safe_mint
+        PASS [  13.762s] (135/174) satoshi-bridge::test_refund test_refund_then_deposit_fails
+        PASS [  15.866s] (136/174) satoshi-bridge::test_refund test_refund_then_safe_deposit_fails
+        PASS [  13.024s] (137/174) satoshi-bridge::test_refund test_request_refund_input_capacity
+        PASS [  20.864s] (138/174) satoshi-bridge::test_refund test_reject_refund_blocked_after_execute
+        PASS [   9.683s] (139/174) satoshi-bridge::test_refund test_request_refund_rejects_compact_proof_on_bitcoin
+        PASS [  12.133s] (140/174) satoshi-bridge::test_refund test_request_refund_rejects_invalid_refund_address
+        PASS [  19.365s] (141/174) satoshi-bridge::test_satoshi_bridge test_base
+        PASS [  13.782s] (142/174) satoshi-bridge::test_satoshi_bridge test_below_min_deposit_succeeds_after_min_lowered
+        PASS [  20.566s] (143/174) satoshi-bridge::test_satoshi_bridge test_cancel_withdraw
+        PASS [  16.034s] (144/174) satoshi-bridge::test_satoshi_bridge test_cancel_withdraw2
+        PASS [  13.234s] (145/174) satoshi-bridge::test_satoshi_bridge test_complete_failed_deposit_mint
+        PASS [  13.970s] (146/174) satoshi-bridge::test_satoshi_bridge test_directly_withdraw
+        PASS [  16.805s] (147/174) satoshi-bridge::test_satoshi_bridge test_fix_bridge_fee_and_relayer
+        PASS [  13.486s] (148/174) satoshi-bridge::test_satoshi_bridge test_paused_public_withdraw_allows_only_trusted_sender
+        PASS [  18.182s] (149/174) satoshi-bridge::test_satoshi_bridge test_one_click
+        PASS [  17.385s] (150/174) satoshi-bridge::test_satoshi_bridge test_ratio_bridge_fee_and_relayer
+        PASS [  10.598s] (151/174) satoshi-bridge::test_satoshi_bridge test_safe_verify_deposit_to_bridge_recipient_is_rejected
+        PASS [  13.640s] (152/174) satoshi-bridge::test_satoshi_bridge test_role
+        PASS [  13.578s] (153/174) satoshi-bridge::test_satoshi_bridge test_safe_verify_deposit_unregistered_recipient_releases_utxo
+        PASS [  10.322s] (154/174) satoshi-bridge::test_satoshi_bridge test_safe_verify_deposit_v2
+        PASS [  10.219s] (155/174) satoshi-bridge::test_satoshi_bridge test_safe_verify_deposit_v2_refunds_surplus
+        PASS [  10.648s] (156/174) satoshi-bridge::test_satoshi_bridge test_unauthorized_account_cannot_call_trusted_relayer_methods
+        PASS [  11.399s] (157/174) satoshi-bridge::test_satoshi_bridge test_unpaused_public_withdraw_allows_any_sender
+        PASS [  10.716s] (158/174) satoshi-bridge::test_satoshi_bridge test_verify_active_utxo_management_v2
+        PASS [  23.892s] (159/174) satoshi-bridge::test_satoshi_bridge test_utxo_active_management
+        PASS [  20.270s] (160/174) satoshi-bridge::test_satoshi_bridge test_utxo_active_management2
+        PASS [  20.057s] (161/174) satoshi-bridge::test_satoshi_bridge test_utxo_passive_management
+        PASS [  11.095s] (162/174) satoshi-bridge::test_satoshi_bridge test_verify_deposit_post_action_to_bridge_is_rejected
+        PASS [  10.907s] (163/174) satoshi-bridge::test_satoshi_bridge test_verify_deposit_rejects_coinbase_tx
+        PASS [  11.254s] (164/174) satoshi-bridge::test_satoshi_bridge test_verify_deposit_v2
+        PASS [  14.700s] (165/174) satoshi-bridge::test_satoshi_bridge test_verify_withdraw_v2
+        PASS [  11.621s] (166/174) satoshi-bridge::test_satoshi_bridge test_withdraw_rejects_reduced_user_output
+        PASS [  14.823s] (167/174) satoshi-bridge::test_satoshi_bridge test_withdraw_rbf_charges_storage
+        PASS [  11.243s] (168/174) satoshi-bridge::test_upgrade test_btc_bridge_upgrade
+        PASS [  10.603s] (169/174) satoshi-bridge::test_upgrade test_btc_bridge_upgrade_from_v0_9_2
+        PASS [  11.551s] (170/174) satoshi-bridge::test_upgrade test_nbtc_upgrade
+        PASS [  13.958s] (171/174) satoshi-bridge::test_upgrade test_nbtc_upgrade_from_v0_5_1
+        PASS [  11.509s] (172/174) satoshi-bridge::test_upgrade test_set_icon
+        PASS [  17.825s] (173/174) satoshi-bridge::test_upgrade test_btc_bridge_upgrade_from_v0_9_2_state_migration
+        PASS [  10.477s] (174/174) satoshi-bridge::test_upgrade test_zcash_bridge_upgrade_from_v0_9_5
+────────────
+     Summary [ 391.879s] 174 tests run: 174 passed (3 slow), 0 skipped

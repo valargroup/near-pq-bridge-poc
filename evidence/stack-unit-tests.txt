@@ -1,0 +1,34 @@
+   Compiling near-pq-stack v0.1.0 (./stack)
+    Finished `release` profile [optimized] target(s) in 2.07s
+     Running unittests src/lib.rs (target/release/deps/near_pq_stack-c979d8756f7d48cc)
+
+running 8 tests
+test session::tests::writes_amounts_as_people_do ... ok
+test session::tests::only_coins_at_one_address_share ... ok
+test session::tests::picks_the_fewest_coins_with_change_below_the_smallest ... ok
+test session::tests::one_transaction_never_mixes_committees ... ok
+test near::tests::shows_the_contracts_own_message ... ok
+test explain::tests::reads_the_rule_of_a_vault_and_of_a_deposit_address ... ok
+test chain::tests::a_merkle_path_leads_to_the_root ... ok
+test explain::tests::says_what_a_shared_payment_does ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/coordinator.rs (target/release/deps/coordinator-1c54be4fad66cf97)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/signer.rs (target/release/deps/signer-5d5e7dd5b3d0c7a2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests near_pq_stack
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
