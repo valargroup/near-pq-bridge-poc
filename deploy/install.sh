@@ -34,10 +34,10 @@ for part in bin res deploy; do
 done
 chown -R root:root /opt/near-pq-demo
 chmod -R a+rX,go-w /opt/near-pq-demo
-install -m 644 deploy/near-pq-demo.service /etc/systemd/system/near-pq-demo.service
+install -m 644 deploy/near-pq-demo{,-restart}.service deploy/near-pq-demo-restart.timer /etc/systemd/system/
 install -m 644 deploy/Caddyfile /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 systemctl daemon-reload
-systemctl enable --now near-pq-demo
+systemctl enable --now near-pq-demo near-pq-demo-restart.timer
 systemctl reload-or-restart caddy
 curl -fsS --retry 90 --retry-delay 2 --retry-all-errors http://127.0.0.1:18800/api/status

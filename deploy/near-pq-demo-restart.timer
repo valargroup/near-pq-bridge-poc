@@ -1,0 +1,9 @@
+# Every start wipes the chains, so this is the daily clean-up. It ends every open bridge.
+[Unit]
+Description=Start the NEAR bridge demo afresh every day
+
+[Timer]
+OnCalendar=*-*-* 07:00:00 UTC
+
+[Install]
+WantedBy=timers.target

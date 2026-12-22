@@ -9,8 +9,6 @@ Environment=HOME=/var/lib/near-pq-demo
 ExecStart=/opt/near-pq-demo/deploy/demo.sh /var/lib/near-pq-demo/run 18800
 Restart=always
 RestartSec=3
-# Every start wipes the chains, so this is also the daily clean-up.
-RuntimeMaxSec=1d
 TimeoutStopSec=30
 MemoryMax=6G
 LimitNOFILE=65536

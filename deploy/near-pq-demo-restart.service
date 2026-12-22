@@ -1,0 +1,6 @@
+[Unit]
+Description=Start the NEAR bridge demo afresh
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl restart near-pq-demo.service
