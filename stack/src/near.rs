@@ -19,6 +19,8 @@ pub const NEAR: u128 = 1_000_000_000_000_000_000_000_000;
 
 /// How often to send a transaction before giving up.
 const ATTEMPTS: usize = 5;
+/// How often to ask for a result. The node answers after a few seconds if there is none yet.
+const PATIENCE: usize = 12;
 
 /// An ed25519 public key as NEAR encodes it, after the key type byte.
 #[derive(BorshSerialize, Clone)]
@@ -213,7 +215,14 @@ impl Near {
             *last = None;
         }
         drop(last);
-        outcome(&self.wait(signer, &included?, "EXECUTED_OPTIMISTIC")?)
+        let hash = included?;
+        for _ in 0..PATIENCE {
+            match self.wait(signer, &hash, "EXECUTED_OPTIMISTIC") {
+                Err(error) if error.contains("TIMEOUT_ERROR") => {}
+                result => return outcome(&result?),
+            }
+        }
+        Err("the NEAR node did not run the transaction in time".to_owned())
     }
 
     /// Sends a transaction until it is in a block. Returns its hash.

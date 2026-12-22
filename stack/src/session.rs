@@ -253,6 +253,11 @@ impl Session {
         self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    /// Whether the bridge was set up without an error.
+    pub fn is_ready(&self) -> bool {
+        self.state().operations[0]["status"] == "done"
+    }
+
     pub fn is_busy(&self) -> bool {
         self.busy.load(Ordering::SeqCst)
     }
@@ -958,11 +963,8 @@ impl Session {
     /// Spends the same number of equal vault coins twice: with separate signatures for
     /// every coin, as NU8 requires, and with one shared set, which NU9 allows.
     fn compare(&self, progress: &Progress, count: usize) -> Res<()> {
-        let _turn = self
-            .world
-            .heavy
-            .try_lock()
-            .map_err(|_| "another visitor is running this comparison; try again in a minute")?;
+        progress.step("Waiting for other visitors' comparisons to finish");
+        let _turn = self.world.heavy.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         // Enough for the coins, and for the fees of splitting and of merging them again.
         let coins = 2 * count as u64 * COMPARED_COIN;
         let fees = count as u64 * 600_000 + 5 * ZEC / 100;

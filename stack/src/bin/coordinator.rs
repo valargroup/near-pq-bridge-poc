@@ -41,6 +41,8 @@ struct Server {
     config: Config,
     /// Sessions by ID, with the visitor who started each.
     sessions: Mutex<HashMap<String, (String, Arc<Session>)>>,
+    /// A bridge set up in advance, so that a visitor does not wait for it.
+    spare: Mutex<Option<Arc<Session>>>,
 }
 
 impl Server {
@@ -93,12 +95,21 @@ impl Server {
         if sessions.len() >= self.config.max_sessions {
             return Err("the demo is full right now; try again later".to_owned());
         }
+        let session = match self.spare.lock().map_err(text)?.take() {
+            Some(spare) if spare.is_busy() || spare.is_ready() => spare,
+            _ => self.start()?,
+        };
+        *session.seen.lock().map_err(text)? = Instant::now();
+        let id = session.id.clone();
+        sessions.insert(id.clone(), (client.to_owned(), session));
+        *self.spare.lock().map_err(text)? = Some(self.start()?);
+        Ok(json!({ "id": id }))
+    }
+
+    fn start(&self) -> Res<Arc<Session>> {
         let mut id = [0; 8];
         getrandom::fill(&mut id).map_err(text)?;
-        let id = hex::encode(id);
-        let session = Session::start(self.world.clone(), id.clone())?;
-        sessions.insert(id.clone(), (client.to_owned(), session));
-        Ok(json!({ "id": id }))
+        Session::start(self.world.clone(), hex::encode(id))
     }
 
     /// Ends sessions nobody has looked at for a while.
@@ -179,7 +190,9 @@ fn main() -> Res<()> {
         world,
         config,
         sessions: Mutex::default(),
+        spare: Mutex::default(),
     });
+    *server.spare.lock().map_err(text)? = Some(server.start()?);
     let cleaner = server.clone();
     thread::spawn(move || {
         loop {

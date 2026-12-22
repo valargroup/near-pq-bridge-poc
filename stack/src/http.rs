@@ -67,9 +67,13 @@ pub fn serve(
                         Reply::Text(text) => (200, "text/plain", text),
                     };
                     let kind = Header::from_bytes("content-type", kind).expect("a valid header");
+                    // The page is on another host. There are no cookies to protect.
+                    let anyone = Header::from_bytes("access-control-allow-origin", "*")
+                        .expect("a valid header");
                     let response = Response::from_string(text)
                         .with_status_code(status)
-                        .with_header(kind);
+                        .with_header(kind)
+                        .with_header(anyone);
                     // The visitor may have left.
                     let _ = request.respond(response);
                 }
