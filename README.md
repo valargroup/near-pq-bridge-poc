@@ -3,7 +3,7 @@
 A demo of NEAR's Zcash bridge whose coins are held by an 11-of-16 multisig of Bonsai keys, with
 no ECC key. It runs NEAR's own contracts on a private NEAR chain and an unmodified Zakura node on
 a private Zcash chain. The page is `bonsai.zakura.com/mpc-multi-sig`, and its source is in
-`zakura-core/pq-transparent`.
+`valargroup/pq-transparent`.
 
 This is a proof of concept. The coins are worthless, one machine runs every signer, blocks are
 mined without proof of work, and nothing here is audited.

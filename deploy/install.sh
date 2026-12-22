@@ -9,15 +9,19 @@ for package in build-essential caddy curl jq pkg-config unattended-upgrades; do
   dpkg -s "$package" >/dev/null 2>&1 || need+=("$package")
 done
 if [ "${#need[@]}" -gt 0 ]; then
+  # A new server may still be updating itself.
+  cloud-init status --wait >/dev/null 2>&1 || true
   apt-get update -q
-  apt-get install -yq "${need[@]}"
+  apt-get -o DPkg::Lock::Timeout=300 install -yq "${need[@]}"
 fi
 if [ ! -x /root/.cargo/bin/cargo ]; then
   curl -fsSL --retry 3 https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
 fi
 export PATH="/root/.cargo/bin:$PATH"
-[ -x bin/near-sandbox ] && [ -x bin/zakurad ] || scripts/nodes.sh
+nodes=
+[ -x bin/near-sandbox ] && [ -x bin/zakurad ] || { scripts/nodes.sh & nodes=$!; }
 (cd stack && cargo build --release --locked --bins)
+[ -z "$nodes" ] || wait "$nodes"
 install -m 755 stack/target/release/signer stack/target/release/coordinator bin/
 
 id -u near-pq-demo >/dev/null 2>&1 ||
