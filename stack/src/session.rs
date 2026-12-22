@@ -443,7 +443,7 @@ impl Session {
         Ok(names)
     }
 
-    /// Makes every operator forget this session's keys.
+    /// Makes every operator end its part in this session. They use its keys again later.
     pub fn forget(&self) {
         for signer in &self.world.signers {
             let _ = post(&format!("{signer}/forget"), &json!({ "session": self.id }));
@@ -474,7 +474,7 @@ impl Session {
     fn create(&self, progress: &Progress) -> Res<()> {
         let world = &self.world;
         let near = &world.near;
-        progress.step("Creating your bridge on NEAR, while 16 signers each make a Bonsai key");
+        progress.step("Creating your bridge on NEAR, with a Bonsai key from each of 16 signers");
         near.create(&world.root, &self.account, 100 * NEAR, None, None)?;
         let members: Vec<usize> = (0..MEMBERS).collect();
         let keys = thread::scope(|scope| -> Res<Vec<String>> {
@@ -1106,7 +1106,7 @@ impl Session {
         }
         progress.set("leaving", json!(leaving));
         progress.set("joining", json!(joining));
-        progress.step("The new signers make their own keys");
+        progress.step("The new signers bring their own keys");
         let (new_keys, _) = self.new_keys(joining, true)?;
         let mut keys = self.member_keys(&members, &leaving)?;
         keys.extend(new_keys);

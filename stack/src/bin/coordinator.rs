@@ -39,13 +39,16 @@ struct Config {
 /// An open page asks about its session every five seconds, so after this long nobody has it open.
 const UNWATCHED: Duration = Duration::from_secs(30);
 
+/// How many bridges are set up in advance.
+const SPARES: usize = 4;
+
 struct Server {
     world: Arc<World>,
     config: Config,
     /// Sessions by ID, with the visitor who started each.
     sessions: Mutex<Sessions>,
-    /// A bridge set up in advance, so that a visitor does not wait for it.
-    spare: Mutex<Option<Arc<Session>>>,
+    /// Bridges set up in advance, so that a visitor does not wait for one.
+    spares: Mutex<Vec<Arc<Session>>>,
 }
 
 impl Server {
@@ -110,15 +113,22 @@ impl Server {
         if sessions.len() >= self.config.max_sessions {
             return Err("every place in the demo is in use; try again in a minute".to_owned());
         }
-        let session = match self.spare.lock().map_err(text)?.take() {
-            Some(spare) if spare.is_busy() || spare.is_ready() => spare,
-            _ => self.start()?,
-        };
+        let session = self.take_spare()?;
         *session.seen.lock().map_err(text)? = Instant::now();
         let id = session.id.clone();
         sessions.insert(id.clone(), (client.to_owned(), session));
-        *self.spare.lock().map_err(text)? = Some(self.start()?);
         Ok(json!({ "id": id }))
+    }
+
+    /// Takes the bridge that is furthest along, and starts others to have enough again.
+    fn take_spare(&self) -> Res<Arc<Session>> {
+        let mut spares = self.spares.lock().map_err(text)?;
+        spares.retain(|spare| spare.is_busy() || spare.is_ready());
+        while spares.len() <= SPARES {
+            spares.push(self.start()?);
+        }
+        let ready = spares.iter().position(|spare| !spare.is_busy());
+        Ok(spares.remove(ready.unwrap_or(0)))
     }
 
     fn start(&self) -> Res<Arc<Session>> {
@@ -236,9 +246,12 @@ fn main() -> Res<()> {
         world,
         config,
         sessions: Mutex::default(),
-        spare: Mutex::default(),
+        spares: Mutex::default(),
     });
-    *server.spare.lock().map_err(text)? = Some(server.start()?);
+    for _ in 0..SPARES {
+        let spare = server.start()?;
+        server.spares.lock().map_err(text)?.push(spare);
+    }
     let cleaner = server.clone();
     thread::spawn(move || {
         loop {
