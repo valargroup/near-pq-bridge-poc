@@ -11,6 +11,7 @@ count = int(sys.argv.pop(1))
 import lifecycle  # noqa: E402  (reads the URL from what is left of the arguments)
 
 lifecycle.started()
+lifecycle.Bridge.limit = 1200
 bridge = lifecycle.Bridge()
 view, operation = bridge.run("compare", count=count)
 gas = {

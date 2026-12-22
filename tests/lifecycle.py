@@ -23,6 +23,9 @@ def request(path, body=None):
 
 
 class Bridge:
+    # Seconds one operation may take.
+    limit = 240
+
     def __init__(self):
         reply = request("/api/sessions", {})
         assert "id" in reply, reply
@@ -36,10 +39,10 @@ class Bridge:
     def act(self, action, **body):
         return request(f"{self.path}/{action}", body)
 
-    def until(self, name, ready, limit=240):
+    def until(self, name, ready, limit=None):
         start = time.time()
         while not ready(view := self.view()):
-            assert time.time() - start < limit, f"{name} is stuck: {view['operations'][-1]}"
+            assert time.time() - start < (limit or self.limit), f"{name} is stuck: {view['operations'][-1]}"
             time.sleep(0.2)
         print(f"  {name}: {time.time() - start:.1f} s", flush=True)
         return view
