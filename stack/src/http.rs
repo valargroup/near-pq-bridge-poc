@@ -88,7 +88,8 @@ pub fn serve(
 /// Posts to another process of the demo. The error is that process's own message.
 pub fn post(url: &str, body: &Value) -> Res<Value> {
     let request = ureq::post(url)
-        .timeout(Duration::from_secs(30))
+        // A signer may still be making the key it is asked for.
+        .timeout(Duration::from_secs(120))
         .set("content-type", "application/json");
     let text = match request.send_string(&body.to_string()) {
         Ok(response) | Err(ureq::Error::Status(_, response)) => {

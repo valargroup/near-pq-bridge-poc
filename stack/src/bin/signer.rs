@@ -5,7 +5,11 @@
 //! Usage: signer PORT NEAR_URL
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        mpsc::{Receiver, SyncSender, sync_channel},
+    },
+    thread,
 };
 
 use near_pq_stack::{
@@ -28,8 +32,13 @@ struct Seat {
 /// An operator can leave and join again this often in one session.
 const MAX_KEYS: usize = 10;
 
+/// New keys kept ready. Making one takes a server seconds of all its processors, so an operator
+/// makes them ahead of time. Each is used for one bridge only.
+const STOCK: usize = 4;
+
 struct Signer {
     near: Near,
+    stock: Mutex<Receiver<SigningKey>>,
     seats: Mutex<HashMap<String, Arc<Mutex<Seat>>>>,
 }
 
@@ -60,13 +69,10 @@ impl Signer {
             .ok_or("unknown session".to_owned())
     }
 
-    /// Makes a new key for this bridge and returns the public half. The operator keeps its
+    /// Takes a new key for this bridge and returns the public half. The operator keeps its
     /// older keys, since coins of an earlier committee may still need them.
     fn key(&self, session: &str, bridge: &str) -> Res<Value> {
-        let mut seed = [0; SEED_BYTES];
-        getrandom::fill(&mut seed).map_err(text)?;
-        // A custody key may sign 2^28 times.
-        let key = SigningKey::from_seed(KeyMode::Custody, &seed);
+        let key = self.stock.lock().map_err(text)?.recv().map_err(text)?;
         let public_key = hex::encode(key.public_key());
         let seat = {
             let mut seats = self.seats.lock().map_err(text)?;
@@ -119,16 +125,35 @@ impl Signer {
     }
 }
 
+/// Makes keys for as long as there is room for them.
+fn make_keys(stock: &SyncSender<SigningKey>) -> Res<()> {
+    // Everything else on the machine goes first. The threads that make a key inherit this.
+    #[cfg(target_os = "linux")]
+    unsafe {
+        libc::setpriority(libc::PRIO_PROCESS, 0, 19);
+    }
+    loop {
+        let mut seed = [0; SEED_BYTES];
+        getrandom::fill(&mut seed).map_err(text)?;
+        // A custody key may sign 2^28 times.
+        let key = SigningKey::from_seed(KeyMode::Custody, &seed);
+        stock.send(key).map_err(text)?;
+    }
+}
+
 fn main() -> Res<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [port, near] = args.as_slice() else {
         return Err("usage: signer PORT NEAR_URL".to_owned());
     };
+    let (sender, stock) = sync_channel(STOCK);
+    thread::spawn(move || make_keys(&sender));
     let signer = Signer {
         near: Near::reader(near),
+        stock: Mutex::new(stock),
         seats: Mutex::default(),
     };
-    serve(&format!("127.0.0.1:{port}"), 4, move |request| {
+    serve(&format!("127.0.0.1:{port}"), 8, move |request| {
         Reply::from(signer.handle(&request))
     })
 }
