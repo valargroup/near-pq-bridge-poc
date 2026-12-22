@@ -1,0 +1,194 @@
+//! The demo's server: visitors' sessions over HTTP. It holds no keys of the bridge.
+//!
+//! Usage: coordinator CONFIG_FILE
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+    thread,
+    time::{Duration, Instant},
+};
+
+use near_pq_stack::{
+    Res,
+    chain::Chain,
+    http::{Reply, Request, serve},
+    near::Near,
+    node::Node,
+    session::{Session, World},
+    text,
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+#[derive(Deserialize)]
+struct Config {
+    listen: String,
+    zcash_url: String,
+    zcash_cookie: String,
+    near_url: String,
+    /// The NEAR node's own key file, whose account creates all others.
+    near_key: String,
+    signers: Vec<String>,
+    /// The folder with the compiled contracts.
+    contracts: String,
+    max_sessions: usize,
+    max_sessions_per_visitor: usize,
+    idle_minutes: u64,
+}
+
+struct Server {
+    world: Arc<World>,
+    config: Config,
+    /// Sessions by ID, with the visitor who started each.
+    sessions: Mutex<HashMap<String, (String, Arc<Session>)>>,
+}
+
+impl Server {
+    fn handle(&self, request: &Request) -> Reply {
+        let parts: Vec<&str> = request.path.trim_matches('/').split('/').collect();
+        match (request.get, parts.as_slice()) {
+            (true, ["api", "status"]) => self.status().into(),
+            (false, ["api", "sessions"]) => self.create(&request.client).into(),
+            (true, ["api", "sessions", id]) => self.session(id).map(|s| s.view()).into(),
+            (true, ["api", "sessions", id, "tx", txid]) => {
+                self.session(id).and_then(|s| s.transaction(txid)).into()
+            }
+            (false, ["api", "sessions", id, "compare"])
+                if request.client != "local" && request.body["count"].as_u64() > Some(10) =>
+            {
+                let _ = id;
+                Err("visitors can compare up to 10 coins".to_owned()).into()
+            }
+            (false, ["api", "sessions", id, action]) => self
+                .session(id)
+                .and_then(|s| s.act(action, &request.body))
+                .into(),
+            _ => Reply::Json(404, json!({ "error": "not found" })),
+        }
+    }
+
+    fn status(&self) -> Res<Value> {
+        Ok(json!({
+            "ok": true,
+            "sessions": self.sessions.lock().map_err(text)?.len(),
+            "max_sessions": self.config.max_sessions,
+            "zcash_height": self.world.chain.node.height()?,
+            "near_height": self.world.near.height()?,
+        }))
+    }
+
+    fn session(&self, id: &str) -> Res<Arc<Session>> {
+        let sessions = self.sessions.lock().map_err(text)?;
+        let (_, session) = sessions.get(id).ok_or("this session has ended; start a new one")?;
+        *session.seen.lock().map_err(text)? = Instant::now();
+        Ok(session.clone())
+    }
+
+    fn create(&self, client: &str) -> Res<Value> {
+        let mut sessions = self.sessions.lock().map_err(text)?;
+        let own = sessions.values().filter(|(owner, _)| owner == client).count();
+        if own >= self.config.max_sessions_per_visitor {
+            return Err("you already have open sessions; close one or wait an hour".to_owned());
+        }
+        if sessions.len() >= self.config.max_sessions {
+            return Err("the demo is full right now; try again later".to_owned());
+        }
+        let mut id = [0; 8];
+        getrandom::fill(&mut id).map_err(text)?;
+        let id = hex::encode(id);
+        let session = Session::start(self.world.clone(), id.clone())?;
+        sessions.insert(id.clone(), (client.to_owned(), session));
+        Ok(json!({ "id": id }))
+    }
+
+    /// Ends sessions nobody has looked at for a while.
+    fn expire(&self) -> Res<()> {
+        let idle = Duration::from_secs(self.config.idle_minutes * 60);
+        let ended: Vec<Arc<Session>> = {
+            let mut sessions = self.sessions.lock().map_err(text)?;
+            let is_idle = |session: &Session| {
+                let seen = session.seen.lock().map_or(idle, |seen| seen.elapsed());
+                seen >= idle && !session.is_busy()
+            };
+            let ids: Vec<String> = sessions
+                .iter()
+                .filter(|(_, (_, session))| is_idle(session))
+                .map(|(id, _)| id.clone())
+                .collect();
+            ids.iter().filter_map(|id| Some(sessions.remove(id)?.1)).collect()
+        };
+        ended.iter().for_each(|session| session.forget());
+        Ok(())
+    }
+}
+
+/// Waits for a service that is still starting.
+fn wait_for<T>(name: &str, mut ready: impl FnMut() -> Res<T>) -> Res<T> {
+    let start = Instant::now();
+    loop {
+        match ready() {
+            Ok(value) => return Ok(value),
+            Err(error) if start.elapsed() > Duration::from_secs(120) => {
+                return Err(format!("{name}: {error}"));
+            }
+            Err(_) => thread::sleep(Duration::from_millis(300)),
+        }
+    }
+}
+
+fn read(path: &str) -> Res<Vec<u8>> {
+    std::fs::read(path).map_err(|e| format!("{path}: {e}"))
+}
+
+/// The account and secret key of the NEAR node.
+fn near_key(path: &str) -> Res<(String, [u8; 32])> {
+    let key: Value = serde_json::from_slice(&read(path)?).map_err(text)?;
+    let account = key["account_id"].as_str().ok_or("no account_id")?.to_owned();
+    let secret = key["secret_key"].as_str().unwrap_or_default();
+    let secret = secret.strip_prefix("ed25519:").ok_or("not an ed25519 key")?;
+    let secret = bs58::decode(secret).into_vec().map_err(text)?;
+    let seed = secret.get(..32).ok_or("the key is too short")?;
+    Ok((account, seed.try_into().map_err(text)?))
+}
+
+fn main() -> Res<()> {
+    let path = std::env::args().nth(1).ok_or("usage: coordinator CONFIG_FILE")?;
+    let config: Config = serde_json::from_slice(&read(&path)?).map_err(|e| e.to_string())?;
+    let node = Node {
+        url: config.zcash_url.clone(),
+        cookie: config.zcash_cookie.clone().into(),
+    };
+    wait_for("the Zcash node", || node.height())?;
+    let (root, secret) = wait_for("the NEAR key", || near_key(&config.near_key))?;
+    let near = Near::new(&config.near_url, secret);
+    wait_for("the NEAR node", || near.height())?;
+    let code = |name: &str| read(&format!("{}/{name}.wasm", config.contracts));
+    let light = format!("light-client.{root}");
+    let chain = Chain::start(node, near.clone(), &light, &code("light_client")?, &root)?;
+    let world = Arc::new(World {
+        near,
+        chain,
+        signers: config.signers.clone(),
+        bridge_code: code("bridge")?,
+        token_code: code("nbtc")?,
+        root,
+        heavy: Mutex::new(()),
+    });
+    let listen = config.listen.clone();
+    let server = Arc::new(Server {
+        world,
+        config,
+        sessions: Mutex::default(),
+    });
+    let cleaner = server.clone();
+    thread::spawn(move || {
+        loop {
+            thread::sleep(Duration::from_secs(30));
+            if let Err(error) = cleaner.expire() {
+                eprintln!("ending idle sessions: {error}");
+            }
+        }
+    });
+    println!("ready on http://{listen}");
+    serve(&listen, 16, move |request| server.handle(&request))
+}

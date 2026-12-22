@@ -17,7 +17,7 @@ use zcash_protocol::{
 use zcash_script::script::Code;
 use zcash_transparent::{
     address::Script,
-    bundle::{self, Authorized as Signed, Bundle, OutPoint, TxIn},
+    bundle::{self, Authorized as Signed, Bundle, OutPoint, TxIn, TxOut},
     pq::{
         ParameterSet, bonsai,
         output::{SIGNING_CONTEXT, commitment_to},
@@ -99,6 +99,11 @@ fn push(script: &mut Vec<u8>, bytes: &[u8]) {
         }
     }
     script.extend(bytes);
+}
+
+/// The commitment of an ordinary wallet's address, with one key.
+pub fn single_key(key: &[u8; 40]) -> Res<[u8; 32]> {
+    zcash_transparent::pq::single_key::commitment(BONSAI, key).map_err(text)
 }
 
 /// The tag of a deposit address: the SHA-256 of the message that says whom it credits.
@@ -283,36 +288,95 @@ fn assemble<A: Authorization>(
     .map_err(text)
 }
 
+/// The coins an encoded transaction spends, what it pays, and its expiry height. Fails if
+/// any part of it is not a PQ input or output.
+pub type Effects = (Vec<([u8; 32], u32)>, Vec<Payment>, u32);
+pub fn effects(bytes: &[u8]) -> Res<Effects> {
+    let tx = Transaction::read(bytes, BranchId::Nu9).map_err(text)?;
+    if tx.transparent_bundle().is_some() {
+        return Err("the transaction has legacy inputs or outputs".to_owned());
+    }
+    let parts = tx.pq_parts().ok_or("the transaction has no PQ inputs")?;
+    let inputs = parts.inputs().iter().map(PqTxIn::prevout);
+    let outputs = parts.outputs().iter().map(|o| Payment {
+        value: o.value().into_u64(),
+        commitment: *o.commitment(),
+    });
+    Ok((
+        inputs.map(|o| (*o.hash(), o.n())).collect(),
+        outputs.collect(),
+        tx.expiry_height().into(),
+    ))
+}
+
 pub fn encode(tx: &Transaction) -> Res<Vec<u8>> {
     let mut bytes = Vec::new();
     tx.write(&mut bytes).map_err(text)?;
     Ok(bytes)
 }
 
-/// Pays `payments` from mined coins that anyone can spend, which only a private chain has.
-/// `mined` lists (transaction ID, output index, value); what is left over is the fee.
+/// The output script of the address whose coins anyone can spend: P2SH of `OP_TRUE`.
+pub const ANYONE: [u8; 23] = [
+    0xa9, 0x14, 0xda, 0x17, 0x45, 0xe9, 0xb5, 0x49, 0xbd, 0x0b, 0xfa, 0x1a, 0x56, 0x99, 0x71,
+    0xc7, 0x7e, 0xba, 0x30, 0xcd, 0x5a, 0x4b, 0x87,
+];
+
+/// Pays `payments` from a coin that anyone can spend, which only a private chain has.
+/// The rest goes back to the same kind of coin, output 0. Returns the transaction and the
+/// value of that output.
 pub fn fund(
-    mined: &[([u8; 32], u32, u64)],
+    (txid, index, value): ([u8; 32], u32, u64),
     payments: &[Payment],
     expiry: u32,
-) -> Res<Transaction> {
-    let vin = mined
-        .iter()
-        .map(|(txid, index, _)| {
-            // Pushes the one-byte script OP_TRUE, which the coin's address commits to.
-            let unlock = Script(Code(vec![0x01, 0x51]));
-            TxIn::from_parts(OutPoint::new(*txid, *index), unlock, u32::MAX)
-        })
-        .collect();
+) -> Res<(Transaction, u64)> {
+    // Pushes the one-byte script OP_TRUE, which the coin's address commits to.
+    let unlock = Script(Code(vec![0x01, 0x51]));
+    let fee = 5_000 * (4 + 2 * payments.len() as u64);
+    let paid: u64 = payments.iter().map(|p| p.value).sum();
+    let change = value.checked_sub(paid + fee).ok_or("the coin is too small")?;
+    let output = TxOut::new(
+        Zatoshis::from_u64(change).map_err(text)?,
+        Script(Code(ANYONE.to_vec())),
+    );
     let legacy = Bundle {
-        vin,
-        vout: vec![],
+        vin: vec![TxIn::from_parts(OutPoint::new(txid, index), unlock, u32::MAX)],
+        vout: vec![output],
         authorization: Signed,
     };
-    let total = mined.iter().map(|m| m.2).sum();
-    assemble::<Authorized>(Some(legacy), vec![], payments, total, expiry, false)?
+    let tx = assemble::<Authorized>(Some(legacy), vec![], payments, value - change, expiry, false)?
         .freeze()
-        .map_err(text)
+        .map_err(text)?;
+    Ok((tx, change))
+}
+
+/// The address of a PQ output, as a testnet Unified Address.
+pub fn address(commitment: [u8; 32]) -> Res<String> {
+    use zcash_address::{
+        ToAddress, ZcashAddress,
+        unified::{self, Encoding, PqReceiver, PqScheme, Receiver, Revision, Uitem},
+    };
+    let receiver = PqReceiver::new(PqScheme::Bonsai, commitment);
+    let items = vec![Uitem::Data(Receiver::PqTransparent(receiver))];
+    let address = unified::Address::try_from_items(Revision::R2, items).map_err(text)?;
+    Ok(ZcashAddress::from_unified(zcash_protocol::consensus::NetworkType::Test, address).encode())
+}
+
+/// How the bridge contract writes a PQ output's script.
+pub fn output_script(commitment: &[u8; 32]) -> String {
+    format!("042101{}", hex::encode(commitment))
+}
+
+/// A transaction ID as people print it, from the order used inside transactions, and back.
+pub fn show(mut txid: [u8; 32]) -> String {
+    txid.reverse();
+    hex::encode(txid)
+}
+
+pub fn parse_id(id: &str) -> Res<[u8; 32]> {
+    let bytes = hex::decode(id).map_err(text)?;
+    let mut bytes: [u8; 32] = bytes.try_into().map_err(|_| "not a 32-byte ID")?;
+    bytes.reverse();
+    Ok(bytes)
 }
 
 /// The standard fee for spending `count` coins with input scripts of `script_len` bytes

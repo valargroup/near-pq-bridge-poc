@@ -4,3 +4,5 @@
 # the stable toolchain ignore it.
 [unstable]
 build-std = ["std", "panic_abort"]
+# The bridge with Bonsai custody is close to NEAR's limit of 1.5 MiB for one contract.
+build-std-features = ["optimize_for_size"]

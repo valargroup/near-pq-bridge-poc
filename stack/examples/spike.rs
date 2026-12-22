@@ -18,15 +18,9 @@ fn mined(node: &Node, heights: std::ops::Range<u32>) -> Res<Vec<([u8; 32], u32, 
             let block = node.call("getblock", json!([height.to_string(), 2]))?;
             let tx = &block["tx"][0];
             let value = tx["vout"][0]["valueZat"].as_u64().ok_or("no value")?;
-            Ok((txid(tx["txid"].as_str().unwrap_or_default())?, 0, value))
+            Ok((zec::parse_id(tx["txid"].as_str().unwrap_or_default())?, 0, value))
         })
         .collect()
-}
-
-fn txid(hex: &str) -> Res<[u8; 32]> {
-    let mut bytes: [u8; 32] = hex::decode(hex).map_err(text)?.try_into().map_err(text)?;
-    bytes.reverse();
-    Ok(bytes)
 }
 
 fn main() -> Res<()> {
@@ -73,19 +67,17 @@ fn main() -> Res<()> {
     let value = 1_000_000;
     let mut payments = vec![Payment { value, commitment: deposit }];
     payments.extend((0..count).map(|_| Payment { value, commitment: vault }));
-    let paid = value * payments.len() as u64;
     // Each run spends the reward of an early block that no other run has spent.
     let first = std::env::var("REWARD").map_or(Ok(1), |h| h.parse()).map_err(text)?;
     let coinbase = mined(&node, first..first + 1)?;
-    let change = coinbase[0].2 - paid - zec::fee(1, 100, payments.len() + 1, false)?;
-    payments.push(Payment { value: change, commitment: vault });
-    let expiry = node.height()? + 40;
-    let funding = zec::fund(&coinbase, &payments, expiry)?;
+        let expiry = node.height()? + 40;
+    let (funding, _) = zec::fund(coinbase[0], &payments, expiry)?;
     println!("funding: {}", node.send(&zec::encode(&funding)?)?);
     node.mine(1)?;
     let coin = |index: usize| Coin {
         txid: *funding.txid().as_ref(),
-        index: index as u32,
+        // Output 0 is the change.
+        index: index as u32 + 1,
         value: payments[index].value,
         commitment: payments[index].commitment,
     };

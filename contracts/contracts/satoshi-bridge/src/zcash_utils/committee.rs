@@ -50,16 +50,15 @@ pub struct CommitteeView {
 }
 
 impl Committee {
-    pub fn new(required: u8, mut keys: Vec<[u8; BONSAI_PUBLIC_KEY_BYTES]>) -> Self {
-        // Everyone who knows the keys gets the same script, whatever order they list them in.
-        keys.sort_unstable();
+    /// The keys must be in ascending order, so that one set of keys has one script.
+    pub fn new(required: u8, keys: Vec<[u8; BONSAI_PUBLIC_KEY_BYTES]>) -> Self {
         require!(
             (MIN_KEYS..=MAX_KEYS).contains(&keys.len()),
             "ERR_COMMITTEE: a committee has 2 to 16 keys"
         );
         require!(
-            keys.windows(2).all(|pair| pair[0] != pair[1]),
-            "ERR_COMMITTEE: a key is listed twice"
+            keys.windows(2).all(|pair| pair[0] < pair[1]),
+            "ERR_COMMITTEE: keys must be different and in ascending order"
         );
         require!(
             required > 0 && usize::from(required) <= keys.len(),
@@ -402,7 +401,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "a key is listed twice")]
+    #[should_panic(expected = "keys must be different and in ascending order")]
     fn a_repeated_key_is_refused() {
         let key = keys(1)[0];
         Committee::new(2, vec![key, key]);
