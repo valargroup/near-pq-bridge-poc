@@ -33,6 +33,7 @@ for part in bin res deploy; do
   cp -r "$part" "/opt/near-pq-demo/$part"
 done
 chown -R root:root /opt/near-pq-demo
+chmod -R a+rX,go-w /opt/near-pq-demo
 install -m 644 deploy/near-pq-demo.service /etc/systemd/system/near-pq-demo.service
 install -m 644 deploy/Caddyfile /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
