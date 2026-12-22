@@ -6567,8 +6567,6 @@ dependencies = [
 [[package]]
 name = "zcash_protocol"
 version = "0.12.0-pre.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "71eb555a0861fdde1340f08c14a6dbcfecc5cf23dcfa604bd10212f5b0cf2a02"
 dependencies = [
  "corez",
  "document-features",

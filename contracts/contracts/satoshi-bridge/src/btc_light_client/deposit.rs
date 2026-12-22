@@ -157,14 +157,7 @@ impl Contract {
             .near_expect("vout is out of range");
         let balance = output.value.to_sat();
         require!(balance > 0, "Invalid deposit_amount");
-        let deposit_address = self.generate_utxo_chain_address(&path);
-        let deposit_address_script_pubkey = deposit_address
-            .script_pubkey()
-            .near_expect("Invalid deposit address");
-        require!(
-            deposit_address_script_pubkey == output.script_pubkey,
-            "Invalid deposit tx_bytes"
-        );
+        let path = self.deposit_utxo_path(path, &output.script_pubkey);
 
         let tx_id = tx_summary.tx_id.to_string();
         let utxo_storage_key = generate_utxo_storage_key(

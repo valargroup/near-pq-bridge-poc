@@ -180,11 +180,12 @@ impl Config {
     }
 
     pub fn get_change_script_pubkey(&self) -> ScriptBuf {
-        self.string_to_script_pubkey(
+        self.target_script_pubkey(
             self.change_address
                 .as_ref()
                 .near_expect("ERR_CONFIG: change_address not configured"),
         )
+        .near_expect("Failed to get script pubkey")
     }
 
     pub fn string_to_script_pubkey(&self, address_string: &str) -> ScriptBuf {

@@ -126,6 +126,26 @@ impl Contract {
         self.data().accounts.contains_key(account_id)
     }
 
+    /// Files a new transaction under the account: to be signed here with ECDSA, or, if a
+    /// Bonsai committee signs it off chain, straight to be verified.
+    pub(crate) fn file_pending_id(
+        &mut self,
+        account_id: &AccountId,
+        btc_pending_id: &str,
+        by_committee: bool,
+    ) {
+        let account = self.internal_unwrap_mut_account(account_id);
+        if by_committee {
+            account
+                .btc_pending_verify_list
+                .insert(btc_pending_id.to_string());
+        } else {
+            account
+                .btc_pending_sign_ids
+                .insert(btc_pending_id.to_string());
+        }
+    }
+
     pub fn internal_unwrap_mut_account(&mut self, account_id: &AccountId) -> &mut Account {
         self.data_mut()
             .accounts

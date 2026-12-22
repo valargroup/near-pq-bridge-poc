@@ -58,6 +58,16 @@ impl BranchIdUpdateBlockHeight {
                 // https://zips.z.cash/zip-0280 (Draft)
                 nu8_update: 3685000,
             },
+            // The private demo chain: a Testnet with every upgrade up to NU9 at one height.
+            #[cfg(feature = "demo-chain")]
+            Chain::ZcashTestnet => Self {
+                nu6_1_update: 103,
+                nu6_2_update: 103,
+                nu6_3_update: 103,
+                nu7_update: 103,
+                nu8_update: 103,
+            },
+            #[cfg(not(feature = "demo-chain"))]
             Chain::ZcashTestnet => Self {
                 nu6_1_update: 3536500,
                 nu6_2_update: 4052000,

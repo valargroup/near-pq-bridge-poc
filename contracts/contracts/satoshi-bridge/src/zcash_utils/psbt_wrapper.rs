@@ -1,7 +1,9 @@
 use crate::near_expect::NearExpect;
 use crate::network::ORCHARD_RAW_ADDRESS_SIZE;
 use crate::zcash_utils::orchard_policy::{self, OrchardOutput, ParsedOrchardBundle};
-use crate::zcash_utils::transaction::{pq_output, split_outputs, Transaction, ZcashTxOut};
+use crate::zcash_utils::transaction::{
+    pq_output, split_inputs, split_outputs, Transaction, ZcashTxOut,
+};
 use crate::*;
 use bitcoin::hashes::Hash;
 use bitcoin::{OutPoint, TxOut};
@@ -33,6 +35,9 @@ pub struct PsbtWrapper {
     inputs_utxo: Vec<ZcashTxOut>,
     orchard: Option<ParsedOrchardBundle>,
     recipient_address: Option<String>,
+    /// The size of the input script that will spend each committee coin, for the fee check.
+    /// Not serialized: only a new transaction is checked.
+    pq_input_script_len: Option<usize>,
 }
 
 impl PsbtWrapper {
@@ -97,6 +102,7 @@ impl PsbtWrapper {
             inputs_utxo: inputs,
             orchard,
             recipient_address,
+            pq_input_script_len: None,
         }
     }
 
@@ -121,6 +127,10 @@ impl PsbtWrapper {
         current_height: u32,
         config: &Config,
     ) -> Self {
+        require!(
+            !original_psbt.spends_committee_coins(),
+            "ERR_COMMITTEE_RBF: a transaction signed by a committee cannot be replaced"
+        );
         let vout = if output.is_empty() {
             original_psbt.vout.clone()
         } else {
@@ -150,6 +160,7 @@ impl PsbtWrapper {
             inputs_utxo: original_psbt.inputs_utxo,
             orchard,
             recipient_address: original_psbt.recipient_address,
+            pq_input_script_len: None,
         }
     }
 
@@ -160,6 +171,25 @@ impl PsbtWrapper {
                 Script(Code(v.script_pubkey.to_bytes())),
             )
         });
+    }
+
+    /// Whether a Bonsai committee holds the coins this transaction spends.
+    pub fn spends_committee_coins(&self) -> bool {
+        self.inputs_utxo
+            .iter()
+            .any(|coin| pq_output(coin).is_some())
+    }
+
+    /// The transaction without its signatures if a Bonsai committee signs it off chain.
+    pub fn committee_tx_bytes(&self) -> Option<Vec<u8>> {
+        self.spends_committee_coins()
+            .then(|| self.build_zcash_tx().encode())
+            .transpose()
+            .unwrap_or_else(|_| env::panic_str("ERR_TX_ENCODE: failed to encode Zcash transaction"))
+    }
+
+    pub fn set_pq_input_script_len(&mut self, len: Option<usize>) {
+        self.pq_input_script_len = len;
     }
 
     pub fn get_input_num(&self) -> usize {
@@ -439,6 +469,7 @@ impl PsbtWrapper {
             inputs_utxo: inputs,
             orchard,
             recipient_address,
+            pq_input_script_len: None,
         }
     }
 
@@ -449,16 +480,21 @@ impl PsbtWrapper {
     }
 
     pub fn get_zcash_tx(self) -> Transaction {
+        self.build_zcash_tx()
+    }
+
+    fn build_zcash_tx(&self) -> Transaction {
         let (legacy_vout, pq_vout) = split_outputs(&self.vout);
-        if !pq_vout.is_empty() {
+        let (legacy_vin, pq_vin) = split_inputs(&self.vin, &self.inputs_utxo);
+        if !pq_vout.is_empty() || !pq_vin.is_empty() {
             require!(
                 self.orchard.is_none(),
-                "ERR_PQ_WITH_SHIELDED: a post-quantum output cannot be combined with a shielded output"
+                "ERR_PQ_WITH_SHIELDED: post-quantum coins cannot be combined with a shielded output"
             );
             let bundle = zcash_transparent::bundle::Bundle::from_parts(
-                self.vin.clone(),
+                legacy_vin,
                 legacy_vout,
-                Vec::new(),
+                pq_vin,
                 pq_vout,
                 Authorized,
             );
@@ -484,7 +520,7 @@ impl PsbtWrapper {
 
         let branch_id = self.branch_id;
         let expiry = BlockHeight::from(self.expiry_height);
-        let shielded = self.orchard.map(|b| b.bundle);
+        let shielded = self.orchard.as_ref().map(|b| b.bundle.clone());
 
         // Post-NU6.3 v5 stays consensus-valid, but adding new value into the
         // Orchard pool is a consensus violation (ZIP 2006), so the shielded
@@ -604,6 +640,9 @@ impl PsbtWrapper {
     }
 
     pub fn get_min_fee(&self) -> Zatoshis {
+        if let Some(script_len) = self.pq_input_script_len {
+            return self.pq_min_fee(script_len);
+        }
         let action_count = self
             .orchard
             .as_ref()
@@ -618,20 +657,53 @@ impl PsbtWrapper {
 
         zip317_min_fee(
             self.vin.len(),
-            self.vout
-                .iter()
-                .map(|output| match pq_output(output) {
-                    Some(pq) => pq.serialized_size(),
-                    None => output.serialized_size(),
-                })
-                .collect(),
+            self.vout.iter().map(output_size).collect(),
             orchard_action_count,
             ironwood_action_count,
         )
     }
 
+    /// ZIP 317 for a transaction whose inputs are all committee coins: one action for each
+    /// 800 bytes of an input with signatures, or 160 bytes of one without. From NU9, inputs
+    /// at the same address can share the first one's signatures.
+    fn pq_min_fee(&self, script_len: usize) -> Zatoshis {
+        const MARGINAL_FEE: u64 = 5_000;
+        const GRACE_ACTIONS: usize = 2;
+        const OUTPUT_BYTES_PER_ACTION: usize = 34;
+        // The outpoint, sequence number and sighash type, then the script's length.
+        const FIXED_INPUT_BYTES: usize = 42;
+        let signed_input =
+            FIXED_INPUT_BYTES + 1 + script_len + if script_len < 253 { 0 } else { 4 };
+        let count = self.inputs_utxo.len();
+        let first = self.inputs_utxo[0].script_pubkey();
+        let can_share = cfg!(feature = "demo-chain")
+            && count > 1
+            && self
+                .inputs_utxo
+                .iter()
+                .all(|coin| coin.script_pubkey() == first);
+        let weighted = if can_share {
+            signed_input + 5 * (FIXED_INPUT_BYTES + 1) * (count - 1)
+        } else {
+            signed_input * count
+        };
+        let outputs: usize = self.vout.iter().map(output_size).sum();
+        let actions = weighted
+            .div_ceil(800)
+            .max(outputs.div_ceil(OUTPUT_BYTES_PER_ACTION))
+            .max(GRACE_ACTIONS);
+        Zatoshis::from_u64(MARGINAL_FEE * actions as u64).near_expect("ERR_FEE_CALCULATION")
+    }
+
     pub fn get_recipient_address(&self) -> Option<String> {
         self.recipient_address.clone()
+    }
+}
+
+fn output_size(output: &ZcashTxOut) -> usize {
+    match pq_output(output) {
+        Some(pq) => pq.serialized_size(),
+        None => output.serialized_size(),
     }
 }
 
@@ -738,6 +810,7 @@ mod tests {
                 .collect(),
             orchard: None,
             recipient_address: None,
+            pq_input_script_len: None,
         }
     }
 

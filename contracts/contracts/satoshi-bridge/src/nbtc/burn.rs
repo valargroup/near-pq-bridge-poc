@@ -59,7 +59,6 @@ impl Contract {
     ) -> bool {
         let is_success = is_promise_success();
         let btc_pending_info = self.internal_unwrap_btc_pending_info(&tx_id).clone();
-        let config = self.internal_config();
         let refund = if btc_pending_info.is_cancel_withdraw_rbf() {
             btc_pending_info
                 .transfer_amount
@@ -83,13 +82,12 @@ impl Contract {
                 .near_expect("ERR_MISSING_SIGNED_TX");
             let transaction = WrappedTransaction::decode(tx_bytes, &self.internal_config().chain)
                 .near_expect("Deserialization tx_bytes failed");
-            let withdraw_change_script_pubkey = config.get_change_script_pubkey();
             let mut utxo_storage_keys = vec![];
             let mut balances = vec![];
             for (index, output) in transaction.output().into_iter().enumerate() {
-                if withdraw_change_script_pubkey == output.script_pubkey {
+                if let Some(path) = self.change_utxo_path(&output.script_pubkey) {
                     let utxo = UTXO {
-                        path: env::current_account_id().to_string(),
+                        path,
                         tx_bytes: Vec::new(),
                         vout: index,
                         balance: output.value.to_sat(),
@@ -179,14 +177,12 @@ impl Contract {
                 .near_expect("ERR_MISSING_SIGNED_TX");
             let transaction = WrappedTransaction::decode(tx_bytes, &self.internal_config().chain)
                 .near_expect("Deserialization tx_bytes failed");
-            let config = self.internal_config();
-            let withdraw_change_script_pubkey = config.get_change_script_pubkey();
             let mut utxo_storage_keys = vec![];
             let mut balances: Vec<U128> = vec![];
             for (index, output) in transaction.output().into_iter().enumerate() {
-                if withdraw_change_script_pubkey == output.script_pubkey {
+                if let Some(path) = self.change_utxo_path(&output.script_pubkey) {
                     let utxo = UTXO {
-                        path: env::current_account_id().to_string(),
+                        path,
                         tx_bytes: Vec::new(),
                         vout: index,
                         balance: output.value.to_sat(),

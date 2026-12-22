@@ -275,6 +275,12 @@ impl Contract {
             self.assert_valid_refund_address(refund_address);
         }
         let path = get_deposit_path(&deposit_msg);
+        #[cfg(feature = "zcash")]
+        if let Some(address) =
+            crate::zcash_utils::committee::deposit_address(&path, &self.internal_config().chain)
+        {
+            return address;
+        }
         let deposit_address = self.generate_utxo_chain_address(&path).to_string();
         Event::LogDepositAddress {
             deposit_msg,

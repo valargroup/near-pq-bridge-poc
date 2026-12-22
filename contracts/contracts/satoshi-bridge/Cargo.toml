@@ -72,3 +72,5 @@ bitcoin = []
 # Orchard proving circuit, needed only by the test fixtures that generate
 # bundles. Kept out of `zcash` so it never reaches the wasm build.
 test-fixtures = ["orchard?/circuit"]
+# A private chain for the custody demo: every upgrade up to NU9 active near genesis.
+demo-chain = ["zcash", "zcash_protocol/demo-nu9"]

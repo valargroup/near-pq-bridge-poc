@@ -107,7 +107,15 @@ impl Contract {
             max_gas_fee,
         );
 
-        let need_signature_num = psbt.get_input_num();
+        // Signatures do not change the ID of a transaction that spends the committee's coins,
+        // so the unsigned transaction is all this contract needs to verify it later.
+        let committee_tx = psbt.committee_tx_bytes();
+        let by_committee = committee_tx.is_some();
+        let (stage, need_signature_num) = if by_committee {
+            (PendingInfoStage::PendingVerify, 0)
+        } else {
+            (PendingInfoStage::PendingSign, psbt.get_input_num())
+        };
         let psbt_hex = psbt.serialize();
         let expiry_height = psbt.get_expiry_height();
         let btc_pending_id = psbt.get_pending_id();
@@ -122,11 +130,11 @@ impl Contract {
             psbt_hex,
             vutxos,
             signatures: vec![None; need_signature_num],
-            tx_bytes_with_sign: None,
+            tx_bytes_with_sign: committee_tx,
             create_time_sec: nano_to_sec(env::block_timestamp()),
             last_sign_time_sec: 0,
             state: PendingInfoState::WithdrawOriginal(OriginalState {
-                stage: PendingInfoStage::PendingSign,
+                stage,
                 max_gas_fee: gas_fee,
                 last_rbf_time_sec: None,
                 cancel_rbf_reserved: None,
@@ -139,9 +147,7 @@ impl Contract {
                 .is_none(),
             "pending info already exist"
         );
-        self.internal_unwrap_mut_account(&sender_id)
-            .btc_pending_sign_ids
-            .insert(btc_pending_id.clone());
+        self.file_pending_id(&sender_id, &btc_pending_id, by_committee);
         Event::UtxoRemoved { utxo_storage_keys }.emit();
         Event::GenerateBtcPendingInfo {
             account_id: &sender_id,

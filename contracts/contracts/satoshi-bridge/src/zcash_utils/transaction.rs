@@ -6,11 +6,13 @@ use near_sdk::require;
 use zcash_primitives::transaction::{Transaction as ZCashTransaction, TransactionData, TxVersion};
 use zcash_protocol::consensus::{BlockHeight, BranchId};
 use zcash_protocol::value::{ZatBalance, Zatoshis};
+use zcash_transparent::address::Script;
 use zcash_transparent::bundle::pq::{Commitment, Scheme};
 use zcash_transparent::bundle::{Authorized, Bundle, OutPoint, TxIn};
 use zcash_transparent::sighash::TransparentAuthorizingContext;
 
 pub type ZcashTxOut = zcash_transparent::bundle::TxOut<Zatoshis>;
+pub type PqInput = zcash_transparent::bundle::pq::Input<Authorized>;
 pub type PqOutput = zcash_transparent::bundle::pq::Output<Zatoshis>;
 
 /// The post-quantum output an output with a PQ output script stands for (see
@@ -57,6 +59,30 @@ pub fn split_outputs(vout: &[ZcashTxOut]) -> (Vec<ZcashTxOut>, Vec<PqOutput>) {
         }
     }
     (legacy, pq)
+}
+
+/// Splits inputs by the kind of coin they spend. A transaction spends either the coins of
+/// a Bonsai committee or ECDSA coins: they are signed in different places.
+pub fn split_inputs(
+    vin: &[TxIn<Authorized>],
+    coins: &[ZcashTxOut],
+) -> (Vec<TxIn<Authorized>>, Vec<PqInput>) {
+    if !coins.iter().any(|coin| pq_output(coin).is_some()) {
+        return (vin.to_vec(), Vec::new());
+    }
+    require!(
+        coins.iter().all(|coin| pq_output(coin).is_some()),
+        "ERR_MIXED_INPUTS: committee coins and ECDSA coins cannot be spent together"
+    );
+    let inputs = vin
+        .iter()
+        .map(|txin| {
+            // Left without signatures, which the transaction ID does not cover.
+            PqInput::new(txin.prevout().clone(), Script::default(), txin.sequence())
+                .near_expect("ERR_PQ_INPUT: invalid post-quantum input")
+        })
+        .collect();
+    (Vec::new(), inputs)
 }
 
 #[derive(Debug)]
@@ -227,11 +253,11 @@ impl Transaction {
         }
     }
 
-    /// A v7 (ZIP 248) transaction, the only format that carries a post-quantum
-    /// output. The bridge builds one only to pay a Bonsai recipient; its own
-    /// inputs stay legacy and are signed with ECDSA as before. `input_values`
-    /// are the values of the coins `bundle`'s inputs spend, in order: v7
-    /// commits to the transparent value balance they define.
+    /// A v7 (ZIP 248) transaction, the only format that carries post-quantum
+    /// inputs and outputs. The bridge builds one to pay a Bonsai recipient or to
+    /// spend a Bonsai committee's coins. `input_values` are the values of the
+    /// coins `bundle`'s inputs spend, legacy inputs first: v7 commits to the
+    /// transparent value balance they define.
     pub fn to_v7_tx<A: zcash_primitives::transaction::Authorization>(
         branch_id: BranchId,
         expiry_height: u32,
@@ -243,13 +269,15 @@ impl Transaction {
             "ERR_PQ_OUTPUT_BEFORE_NU8: post-quantum outputs need NU8"
         );
         require!(
-            input_values.len() == bundle.vin().len(),
+            input_values.len() == bundle.vin().len() + bundle.pq_inputs().len(),
             "ERR_INPUT_COIN_MISMATCH: every input needs the coin it spends"
         );
         let spent: Vec<(OutPoint, Zatoshis)> = bundle
             .vin()
             .iter()
-            .map(|txin| txin.prevout().clone())
+            .map(|txin| txin.prevout())
+            .chain(bundle.pq_inputs().iter().map(|txin| txin.prevout()))
+            .cloned()
             .zip(input_values.iter().copied())
             .collect();
         let input_total: u64 = input_values.iter().map(|v| v.into_u64()).sum();
@@ -290,7 +318,6 @@ impl Transaction {
 mod tests {
     use super::*;
     use zcash_script::script::Code;
-    use zcash_transparent::address::Script;
 
     fn p2sh_script() -> Vec<u8> {
         let mut s = vec![0xa9, 0x14];

@@ -3,6 +3,7 @@ resolver = "2"
 members = [
   "contracts/*"
 ]
+exclude = ["vendor"]
 
 [workspace.package]
 edition = "2021"
@@ -25,3 +26,6 @@ lto = "thin"
 debug = false
 panic = "abort"
 overflow-checks = true
+
+[patch.crates-io]
+zcash_protocol = { path = "vendor/zcash_protocol" }

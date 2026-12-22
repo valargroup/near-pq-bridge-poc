@@ -1,3 +1,4 @@
+pub mod committee;
 pub mod compact_txid;
 pub mod contract_methods;
 pub mod deposit_msg;

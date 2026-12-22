@@ -1,6 +1,6 @@
 //! Checks the parts the design depends on, against a running node:
 //! a tagged 11-of-16 deposit coin can be spent, and many vault coins can share 11 signatures.
-//! Usage: spike NODE_URL COOKIE_FILE COINS
+//! Usage: spike NODE_URL COOKIE_FILE COINS [FIXTURE_FILE]
 use std::time::Instant;
 
 use near_pq_stack::{
@@ -74,7 +74,9 @@ fn main() -> Res<()> {
     let mut payments = vec![Payment { value, commitment: deposit }];
     payments.extend((0..count).map(|_| Payment { value, commitment: vault }));
     let paid = value * payments.len() as u64;
-    let coinbase = mined(&node, 1..2)?;
+    // Each run spends the reward of an early block that no other run has spent.
+    let first = std::env::var("REWARD").map_or(Ok(1), |h| h.parse()).map_err(text)?;
+    let coinbase = mined(&node, first..first + 1)?;
     let change = coinbase[0].2 - paid - zec::fee(1, 100, payments.len() + 1, false)?;
     payments.push(Payment { value: change, commitment: vault });
     let expiry = node.height()? + 40;
@@ -121,7 +123,30 @@ fn main() -> Res<()> {
     let coins: Vec<Coin> = (1..=count).map(coin).collect();
     let (few, many) = coins.split_at(3);
     assert!(spend(many, None, true, 10)?.is_err());
-    spend(many, None, true, 11)?.map_err(|e| format!("shared: {e}"))?;
+    let txid = spend(many, None, true, 11)?.map_err(|e| format!("shared: {e}"))?;
+    if let Some(path) = args.get(3) {
+        // The contract's tests rebuild this transaction from what is public.
+        let fee = zec::fee(many.len(), committee.input_script_len(None), 1, true)?;
+        let mut coin_txid = many[0].txid;
+        coin_txid.reverse();
+        let fixture = json!({
+            "required": 11,
+            "public_keys": public.iter().map(hex::encode).collect::<Vec<_>>(),
+            "vault_commitment": hex::encode(vault),
+            "tag": hex::encode(tag),
+            "deposit_commitment": hex::encode(deposit),
+            "coin_txid": hex::encode(coin_txid),
+            "first_index": many[0].index,
+            "count": many.len(),
+            "coin_value": value,
+            "expiry": expiry,
+            "fee": fee,
+            "deposit_fee": zec::fee(1, committee.input_script_len(Some(&tag)), 1, false)?,
+            "txid": txid,
+        });
+        let json = serde_json::to_string_pretty(&fixture).map_err(text)?;
+        std::fs::write(path, json + "\n").map_err(text)?;
+    }
     spend(few, None, false, 11)?.map_err(|e| format!("separate: {e}"))?;
     node.mine(1)?;
     let block = node.call("getblock", json!([node.height()?.to_string(), 1]))?;

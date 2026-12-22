@@ -263,14 +263,18 @@ impl Contract {
             .iter()
             .map(|v| TxOut {
                 value: Amount::from_sat(v.get_amount()),
-                script_pubkey: self
-                    .generate_utxo_chain_address(&v.get_path())
-                    .script_pubkey()
-                    .near_expect("Invalid address"),
+                script_pubkey: self.utxo_script_pubkey(&v.get_path()),
             })
             .collect();
 
         psbt.set_input_utxo(input_utxo);
+        #[cfg(feature = "zcash")]
+        psbt.set_pq_input_script_len(
+            vutxos
+                .iter()
+                .filter_map(|v| crate::zcash_utils::committee::input_script_len(&v.get_path()))
+                .max(),
+        );
 
         (utxo_storage_keys, vutxos)
     }

@@ -123,6 +123,11 @@ impl PsbtWrapper {
         }
     }
 
+    /// Only the Zcash bridge has coins that a committee signs for off chain.
+    pub fn committee_tx_bytes(&self) -> Option<Vec<u8>> {
+        None
+    }
+
     pub fn extract_tx_bytes_with_sign(&self) -> Vec<u8> {
         serialize(
             &self
