@@ -10,7 +10,7 @@ ExecStart=/opt/near-pq-demo/deploy/demo.sh /var/lib/near-pq-demo/run 18800
 Restart=always
 RestartSec=3
 TimeoutStopSec=30
-MemoryMax=6G
+MemoryMax=28G
 LimitNOFILE=65536
 
 StateDirectory=near-pq-demo
