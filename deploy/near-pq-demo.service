@@ -1,0 +1,31 @@
+[Unit]
+Description=NEAR bridge demo with Bonsai custody
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=near-pq-demo
+Environment=HOME=/var/lib/near-pq-demo
+ExecStart=/opt/near-pq-demo/deploy/demo.sh /var/lib/near-pq-demo/run 18800
+Restart=always
+RestartSec=3
+# Every start wipes the chains, so this is also the daily clean-up.
+RuntimeMaxSec=1d
+TimeoutStopSec=30
+MemoryMax=6G
+LimitNOFILE=65536
+
+StateDirectory=near-pq-demo
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

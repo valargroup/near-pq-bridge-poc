@@ -97,10 +97,10 @@ def main():
     print("deposits")
     fund = bridge.view()["bridge"]["held"]
     assert fund == bridge.view()["bridge"]["fees"] == ZEC // 4
-    view, _ = bridge.run("deposit", person="alice", value=3 * ZEC)
-    assert tokens(view, "alice") == 3 * ZEC
+    view, _ = bridge.run("deposit", person="alice", value=2 * ZEC)
+    assert tokens(view, "alice") == 2 * ZEC
     view, _ = bridge.run("deposit", person="bob", value=1 * ZEC)
-    assert view["bridge"]["held"] == 4 * ZEC + fund
+    assert view["bridge"]["held"] == 3 * ZEC + fund
     assert all(coin["deposit"] for coin in view["bridge"]["coins"])
 
     print("gathering into the vault")
@@ -112,7 +112,7 @@ def main():
     print("a withdrawal with five signers offline")
     bridge.power([0, 1, 2, 3, 4], False)
     view, operation = bridge.run("withdraw", person="alice", value=1 * ZEC)
-    assert tokens(view, "alice") == 2 * ZEC
+    assert tokens(view, "alice") == 1 * ZEC
     assert len(operation["signing"]["signed"]) == 11
     assert not set(operation["signing"]["signed"]) & {0, 1, 2, 3, 4}
 

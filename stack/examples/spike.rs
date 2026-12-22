@@ -18,7 +18,11 @@ fn mined(node: &Node, heights: std::ops::Range<u32>) -> Res<Vec<([u8; 32], u32, 
             let block = node.call("getblock", json!([height.to_string(), 2]))?;
             let tx = &block["tx"][0];
             let value = tx["vout"][0]["valueZat"].as_u64().ok_or("no value")?;
-            Ok((zec::parse_id(tx["txid"].as_str().unwrap_or_default())?, 0, value))
+            Ok((
+                zec::parse_id(tx["txid"].as_str().unwrap_or_default())?,
+                0,
+                value,
+            ))
         })
         .collect()
 }
@@ -41,10 +45,7 @@ fn main() -> Res<()> {
         .map(|i| SigningKey::from_seed(KeyMode::Regular, &[i; 60]))
         .collect();
     println!("16 keys: {:?}", start.elapsed());
-    let public: Vec<[u8; 40]> = keys
-        .iter()
-        .map(SigningKey::public_key)
-        .collect();
+    let public: Vec<[u8; 40]> = keys.iter().map(SigningKey::public_key).collect();
     let committee = Committee::new(11, &public)?;
     let sign = |digest: &[u8; 32], signers: usize| -> Res<Vec<(Vec<u8>, Vec<u8>)>> {
         std::thread::scope(|s| {
@@ -65,12 +66,20 @@ fn main() -> Res<()> {
     let vault = committee.commitment(None);
     let deposit = committee.commitment(Some(&tag));
     let value = 1_000_000;
-    let mut payments = vec![Payment { value, commitment: deposit }];
-    payments.extend((0..count).map(|_| Payment { value, commitment: vault }));
+    let mut payments = vec![Payment {
+        value,
+        commitment: deposit,
+    }];
+    payments.extend((0..count).map(|_| Payment {
+        value,
+        commitment: vault,
+    }));
     // Each run spends the reward of an early block that no other run has spent.
-    let first = std::env::var("REWARD").map_or(Ok(1), |h| h.parse()).map_err(text)?;
+    let first = std::env::var("REWARD")
+        .map_or(Ok(1), |h| h.parse())
+        .map_err(text)?;
     let coinbase = mined(&node, first..first + 1)?;
-        let expiry = node.height()? + 40;
+    let expiry = node.height()? + 40;
     let (funding, _) = zec::fund(coinbase[0], &payments, expiry)?;
     println!("funding: {}", node.send(&zec::encode(&funding)?)?);
     node.mine(1)?;
@@ -85,7 +94,10 @@ fn main() -> Res<()> {
     let spend = |coins: &[Coin], tag: Option<&[u8; 32]>, shared: bool, signers: usize| -> Res<_> {
         let fee = zec::fee(coins.len(), committee.input_script_len(tag), 1, shared)?;
         let total: u64 = coins.iter().map(|c| c.value).sum();
-        let to = [Payment { value: total - fee, commitment: vault }];
+        let to = [Payment {
+            value: total - fee,
+            commitment: vault,
+        }];
         let unsigned = Unsigned::new(coins, &to, expiry, shared)?;
         let start = Instant::now();
         let scripts = unsigned
@@ -99,7 +111,9 @@ fn main() -> Res<()> {
         let bytes = zec::encode(&tx)?;
         println!(
             "{} coins, shared {shared}, {signers} signers: {} bytes, fee {fee}, signed in {signing:?}, local check {:?}",
-            coins.len(), bytes.len(), unsigned.check(&tx)
+            coins.len(),
+            bytes.len(),
+            unsigned.check(&tx)
         );
         let start = Instant::now();
         let sent = node.send(&bytes);
@@ -142,6 +156,9 @@ fn main() -> Res<()> {
     spend(few, None, false, 11)?.map_err(|e| format!("separate: {e}"))?;
     node.mine(1)?;
     let block = node.call("getblock", json!([node.height()?.to_string(), 1]))?;
-    println!("mined together: {} transactions", block["tx"].as_array().map_or(0, Vec::len));
+    println!(
+        "mined together: {} transactions",
+        block["tx"].as_array().map_or(0, Vec::len)
+    );
     Ok(())
 }

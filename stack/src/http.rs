@@ -63,7 +63,9 @@ pub fn serve(
                         Err(_) => Reply::Json(400, json!({ "error": "unreadable request" })),
                     };
                     let (status, kind, text) = match reply {
-                        Reply::Json(status, value) => (status, "application/json", value.to_string()),
+                        Reply::Json(status, value) => {
+                            (status, "application/json", value.to_string())
+                        }
                         Reply::Text(text) => (200, "text/plain", text),
                     };
                     let kind = Header::from_bytes("content-type", kind).expect("a valid header");
@@ -80,9 +82,7 @@ pub fn serve(
             })
         })
         .collect();
-    workers
-        .into_iter()
-        .try_for_each(|w| w.join().map_err(text))
+    workers.into_iter().try_for_each(|w| w.join().map_err(text))
 }
 
 /// Posts to another process of the demo. The error is that process's own message.

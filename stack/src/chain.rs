@@ -187,7 +187,9 @@ impl Chain {
     /// The proof that `txid` is in its block, as the bridge contract takes it.
     pub fn proof(&self, txid: &str, mined: &Mined) -> Res<Value> {
         let block = self.node.call("getblock", json!([mined.block, 1]))?;
-        let ids = block["tx"].as_array().ok_or("the block lists no transactions")?;
+        let ids = block["tx"]
+            .as_array()
+            .ok_or("the block lists no transactions")?;
         let ids: Vec<[u8; 32]> = ids
             .iter()
             .map(|id| zec::parse_id(id.as_str().unwrap_or_default()))
@@ -211,7 +213,9 @@ fn reward_at(node: &Node, height: u32) -> Res<Money> {
     Ok(Money {
         txid: zec::parse_id(tx["txid"].as_str().unwrap_or_default())?,
         index: 0,
-        value: tx["vout"][0]["valueZat"].as_u64().ok_or("a block without a reward")?,
+        value: tx["vout"][0]["valueZat"]
+            .as_u64()
+            .ok_or("a block without a reward")?,
         ready: height + MATURITY,
     })
 }
@@ -228,7 +232,10 @@ fn merkle_path(mut row: Vec<[u8; 32]>, mut index: usize) -> Vec<String> {
             row.extend(row.last().copied());
         }
         path.push(zec::show(row[index ^ 1]));
-        row = row.chunks(2).map(|pair| double_sha256(&pair.concat())).collect();
+        row = row
+            .chunks(2)
+            .map(|pair| double_sha256(&pair.concat()))
+            .collect();
         index /= 2;
     }
     path
@@ -266,9 +273,8 @@ impl Header {
             let bytes: [u8; 32] = self.raw[from..from + 32].try_into().expect("32 bytes");
             zec::show(bytes)
         };
-        let number = |from: usize| {
-            u32::from_le_bytes(self.raw[from..from + 4].try_into().expect("4 bytes"))
-        };
+        let number =
+            |from: usize| u32::from_le_bytes(self.raw[from..from + 4].try_into().expect("4 bytes"));
         json!({
             "version": number(0) as i32,
             "prev_block_hash": id(4),

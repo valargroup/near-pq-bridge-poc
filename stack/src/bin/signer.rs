@@ -54,7 +54,10 @@ impl Signer {
 
     fn seat(&self, session: &str) -> Res<Arc<Mutex<Seat>>> {
         let seats = self.seats.lock().map_err(text)?;
-        seats.get(session).cloned().ok_or("unknown session".to_owned())
+        seats
+            .get(session)
+            .cloned()
+            .ok_or("unknown session".to_owned())
     }
 
     /// Makes a new key for this bridge and returns the public half. The operator keeps its

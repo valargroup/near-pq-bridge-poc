@@ -317,8 +317,8 @@ pub fn encode(tx: &Transaction) -> Res<Vec<u8>> {
 
 /// The output script of the address whose coins anyone can spend: P2SH of `OP_TRUE`.
 pub const ANYONE: [u8; 23] = [
-    0xa9, 0x14, 0xda, 0x17, 0x45, 0xe9, 0xb5, 0x49, 0xbd, 0x0b, 0xfa, 0x1a, 0x56, 0x99, 0x71,
-    0xc7, 0x7e, 0xba, 0x30, 0xcd, 0x5a, 0x4b, 0x87,
+    0xa9, 0x14, 0xda, 0x17, 0x45, 0xe9, 0xb5, 0x49, 0xbd, 0x0b, 0xfa, 0x1a, 0x56, 0x99, 0x71, 0xc7,
+    0x7e, 0xba, 0x30, 0xcd, 0x5a, 0x4b, 0x87,
 ];
 
 /// Pays `payments` from a coin that anyone can spend, which only a private chain has.
@@ -333,19 +333,32 @@ pub fn fund(
     let unlock = Script(Code(vec![0x01, 0x51]));
     let fee = 5_000 * (4 + 2 * payments.len() as u64);
     let paid: u64 = payments.iter().map(|p| p.value).sum();
-    let change = value.checked_sub(paid + fee).ok_or("the coin is too small")?;
+    let change = value
+        .checked_sub(paid + fee)
+        .ok_or("the coin is too small")?;
     let output = TxOut::new(
         Zatoshis::from_u64(change).map_err(text)?,
         Script(Code(ANYONE.to_vec())),
     );
     let legacy = Bundle {
-        vin: vec![TxIn::from_parts(OutPoint::new(txid, index), unlock, u32::MAX)],
+        vin: vec![TxIn::from_parts(
+            OutPoint::new(txid, index),
+            unlock,
+            u32::MAX,
+        )],
         vout: vec![output],
         authorization: Signed,
     };
-    let tx = assemble::<Authorized>(Some(legacy), vec![], payments, value - change, expiry, false)?
-        .freeze()
-        .map_err(text)?;
+    let tx = assemble::<Authorized>(
+        Some(legacy),
+        vec![],
+        payments,
+        value - change,
+        expiry,
+        false,
+    )?
+    .freeze()
+    .map_err(text)?;
     Ok((tx, change))
 }
 

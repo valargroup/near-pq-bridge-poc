@@ -81,14 +81,19 @@ impl Server {
 
     fn session(&self, id: &str) -> Res<Arc<Session>> {
         let sessions = self.sessions.lock().map_err(text)?;
-        let (_, session) = sessions.get(id).ok_or("this session has ended; start a new one")?;
+        let (_, session) = sessions
+            .get(id)
+            .ok_or("this session has ended; start a new one")?;
         *session.seen.lock().map_err(text)? = Instant::now();
         Ok(session.clone())
     }
 
     fn create(&self, client: &str) -> Res<Value> {
         let mut sessions = self.sessions.lock().map_err(text)?;
-        let own = sessions.values().filter(|(owner, _)| owner == client).count();
+        let own = sessions
+            .values()
+            .filter(|(owner, _)| owner == client)
+            .count();
         if own >= self.config.max_sessions_per_visitor {
             return Err("you already have open sessions; close one or wait an hour".to_owned());
         }
@@ -126,7 +131,9 @@ impl Server {
                 .filter(|(_, (_, session))| is_idle(session))
                 .map(|(id, _)| id.clone())
                 .collect();
-            ids.iter().filter_map(|id| Some(sessions.remove(id)?.1)).collect()
+            ids.iter()
+                .filter_map(|id| Some(sessions.remove(id)?.1))
+                .collect()
         };
         ended.iter().for_each(|session| session.forget());
         Ok(())
@@ -154,16 +161,23 @@ fn read(path: &str) -> Res<Vec<u8>> {
 /// The account and secret key of the NEAR node.
 fn near_key(path: &str) -> Res<(String, [u8; 32])> {
     let key: Value = serde_json::from_slice(&read(path)?).map_err(text)?;
-    let account = key["account_id"].as_str().ok_or("no account_id")?.to_owned();
+    let account = key["account_id"]
+        .as_str()
+        .ok_or("no account_id")?
+        .to_owned();
     let secret = key["secret_key"].as_str().unwrap_or_default();
-    let secret = secret.strip_prefix("ed25519:").ok_or("not an ed25519 key")?;
+    let secret = secret
+        .strip_prefix("ed25519:")
+        .ok_or("not an ed25519 key")?;
     let secret = bs58::decode(secret).into_vec().map_err(text)?;
     let seed = secret.get(..32).ok_or("the key is too short")?;
     Ok((account, seed.try_into().map_err(text)?))
 }
 
 fn main() -> Res<()> {
-    let path = std::env::args().nth(1).ok_or("usage: coordinator CONFIG_FILE")?;
+    let path = std::env::args()
+        .nth(1)
+        .ok_or("usage: coordinator CONFIG_FILE")?;
     let config: Config = serde_json::from_slice(&read(&path)?).map_err(|e| e.to_string())?;
     let node = Node {
         url: config.zcash_url.clone(),

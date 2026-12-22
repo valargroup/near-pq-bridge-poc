@@ -1,0 +1,7 @@
+near-demo.valargroup.dev {
+	request_body {
+		max_size 64KB
+	}
+	# Caddy sets X-Forwarded-For itself, so a visitor cannot pretend to be another one.
+	reverse_proxy 127.0.0.1:18800
+}

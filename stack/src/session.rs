@@ -32,14 +32,15 @@ const PEOPLE: [&str; 2] = ["alice", "bob"];
 
 pub const ZEC: u64 = 100_000_000;
 const MIN_DEPOSIT: u64 = ZEC / 10;
-const MAX_DEPOSIT: u64 = 5 * ZEC;
+/// Less than one block's reward, so that mining keeps up with deposits.
+const MAX_DEPOSIT: u64 = 2 * ZEC;
 /// The operator's own deposit, which pays the network fees when the bridge moves its coins.
 const FEE_FUND: u64 = ZEC / 4;
 /// Covers what a call stores on NEAR. The contracts return what they do not need.
 const STORAGE: u128 = NEAR / 10;
 const CONFIRMATIONS: u32 = 2;
 /// The value of each coin in the comparison of separate and shared signatures.
-const COMPARED_COIN: u64 = 10_000_000;
+const COMPARED_COIN: u64 = 2_000_000;
 /// The most coins to spend with separate signatures in one transaction. Zakura's nodes do
 /// not relay a transaction of more than 320,000 bytes, and each coin takes 86,700.
 const SEPARATE_PER_TX: usize = 3;
@@ -113,12 +114,25 @@ pub struct Session {
 /// What a visitor can ask for.
 enum Action {
     Create,
-    Deposit { person: String, value: u64, old_address: bool },
+    Deposit {
+        person: String,
+        value: u64,
+        old_address: bool,
+    },
     Gather,
-    Withdraw { person: String, value: u64, shared: bool, first_try_ten: bool },
+    Withdraw {
+        person: String,
+        value: u64,
+        shared: bool,
+        first_try_ten: bool,
+    },
     Steal,
-    Rotate { out: Vec<usize> },
-    Compare { count: usize },
+    Rotate {
+        out: Vec<usize>,
+    },
+    Compare {
+        count: usize,
+    },
 }
 
 impl Action {
@@ -136,10 +150,14 @@ impl Action {
             "deposit" => {
                 let value = value()?;
                 if !(MIN_DEPOSIT..=MAX_DEPOSIT).contains(&value) {
-                    return Err("deposit between 0.1 and 5 ZEC".to_owned());
+                    return Err("deposit between 0.1 and 2 ZEC".to_owned());
                 }
                 let old_address = flag("old_address");
-                Self::Deposit { person: person()?, value, old_address }
+                Self::Deposit {
+                    person: person()?,
+                    value,
+                    old_address,
+                }
             }
             "gather" => Self::Gather,
             "withdraw" => Self::Withdraw {
@@ -170,7 +188,10 @@ impl Action {
             Self::Create => "create",
             Self::Deposit { .. } => "deposit",
             Self::Gather => "gather",
-            Self::Withdraw { first_try_ten: false, .. } => "withdraw",
+            Self::Withdraw {
+                first_try_ten: false,
+                ..
+            } => "withdraw",
             Self::Withdraw { .. } => "ten",
             Self::Steal => "steal",
             Self::Rotate { .. } => "rotate",
@@ -206,7 +227,9 @@ impl Progress<'_> {
         self.update(|op| {
             let steps = op["steps"].as_array_mut().expect("steps are a list");
             if let (Some(step), Value::Object(detail)) = (steps.last_mut(), detail) {
-                step.as_object_mut().expect("a step is an object").extend(detail);
+                step.as_object_mut()
+                    .expect("a step is an object")
+                    .extend(detail);
             }
         });
     }
@@ -250,7 +273,9 @@ impl Session {
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// Whether the bridge was set up without an error.
@@ -287,7 +312,10 @@ impl Session {
         };
         let session = self.clone();
         thread::spawn(move || {
-            let progress = Progress { session: &session, index };
+            let progress = Progress {
+                session: &session,
+                index,
+            };
             let work = std::panic::AssertUnwindSafe(|| session.perform(action, &progress));
             let result = std::panic::catch_unwind(work)
                 .unwrap_or_else(|_| Err("the demo server failed at this step".to_owned()));
@@ -313,13 +341,23 @@ impl Session {
     fn perform(&self, action: Action, progress: &Progress) -> Res<()> {
         match action {
             Action::Create => self.create(progress),
-            Action::Deposit { person, value, old_address } => {
-                self.deposit(progress, &format!("{person}.{}", self.account), value, old_address)
-            }
+            Action::Deposit {
+                person,
+                value,
+                old_address,
+            } => self.deposit(
+                progress,
+                &format!("{person}.{}", self.account),
+                value,
+                old_address,
+            ),
             Action::Gather => self.gather(progress),
-            Action::Withdraw { person, value, shared, first_try_ten } => {
-                self.withdraw(progress, &person, value, shared, first_try_ten)
-            }
+            Action::Withdraw {
+                person,
+                value,
+                shared,
+                first_try_ten,
+            } => self.withdraw(progress, &person, value, shared, first_try_ten),
             Action::Steal => self.steal(progress),
             Action::Rotate { out } => self.rotate(progress, &out),
             Action::Compare { count } => self.compare(progress, count),
@@ -353,7 +391,11 @@ impl Session {
 
     pub fn transaction(&self, txid: &str) -> Res<Value> {
         let state = self.state();
-        state.transactions.get(txid).cloned().ok_or("unknown transaction".to_owned())
+        state
+            .transactions
+            .get(txid)
+            .cloned()
+            .ok_or("unknown transaction".to_owned())
     }
 
     /// Makes every operator forget this session's keys.
@@ -370,7 +412,10 @@ impl Session {
             .map_err(|_| "choose the operators")?;
         for operator in operators {
             let url = self.world.signers.get(operator).ok_or("unknown operator")?;
-            post(&format!("{url}/power"), &json!({ "session": self.id, "online": online }))?;
+            post(
+                &format!("{url}/power"),
+                &json!({ "session": self.id, "online": online }),
+            )?;
             self.state().online[operator] = online;
         }
         Ok(json!({}))
@@ -397,10 +442,20 @@ impl Session {
                 near.create(&self.account, &name, balance * NEAR, code, init)
             };
             let bridge = scope.spawn(move || {
-                create(self.bridge.clone(), 40, Some(&world.bridge_code[..]), Some(config))
+                create(
+                    self.bridge.clone(),
+                    40,
+                    Some(&world.bridge_code[..]),
+                    Some(config),
+                )
             });
             let mut others = vec![scope.spawn(move || {
-                create(self.token.clone(), 10, Some(&world.token_code[..]), Some(("new", token)))
+                create(
+                    self.token.clone(),
+                    10,
+                    Some(&world.token_code[..]),
+                    Some(("new", token)),
+                )
             })];
             for person in PEOPLE {
                 let name = format!("{person}.{}", self.account);
@@ -489,7 +544,10 @@ impl Session {
         let mut keys = vec![];
         for (operator, reply) in replies {
             let reply = reply.map_err(|e| format!("signer {}: {e}", operator + 1))?;
-            let key = reply["public_key"].as_str().ok_or("no public key")?.to_owned();
+            let key = reply["public_key"]
+                .as_str()
+                .ok_or("no public key")?
+                .to_owned();
             self.state().owners.insert(key.clone(), operator);
             keys.push(key);
         }
@@ -507,7 +565,10 @@ impl Session {
                 })
                 .collect();
             let reply = |t: thread::ScopedJoinHandle<_>| t.join().unwrap_or_else(|e| Err(text(e)));
-            asked.into_iter().map(|(operator, t)| (operator, reply(t))).collect()
+            asked
+                .into_iter()
+                .map(|(operator, t)| (operator, reply(t)))
+                .collect()
         })
     }
 
@@ -530,8 +591,13 @@ impl Session {
         getrandom::fill(&mut seed).map_err(text)?;
         let key = SigningKey::from_seed(KeyMode::Regular, &seed).public_key();
         let commitment = zec::single_key(&key)?;
-        let wallet = Arc::new(Wallet { address: zec::address(commitment)?, commitment });
-        self.state().wallets.insert(person.to_owned(), wallet.clone());
+        let wallet = Arc::new(Wallet {
+            address: zec::address(commitment)?,
+            commitment,
+        });
+        self.state()
+            .wallets
+            .insert(person.to_owned(), wallet.clone());
         Ok(wallet)
     }
 
@@ -543,7 +609,9 @@ impl Session {
     fn coins(&self) -> Res<Vec<Held>> {
         let args = json!({ "from_index": 0, "limit": 1_000 });
         let coins: BTreeMap<String, Value> =
-            self.world.near.view(&self.bridge, "get_utxos_paged", args)?;
+            self.world
+                .near
+                .view(&self.bridge, "get_utxos_paged", args)?;
         coins
             .iter()
             .map(|(key, coin)| {
@@ -610,7 +678,9 @@ impl Session {
         let message = json!({ "recipient_id": account });
         let args = json!({ "deposit_msg": message });
         let mut address: String =
-            world.near.view(&self.bridge, "get_user_deposit_address", args)?;
+            world
+                .near
+                .view(&self.bridge, "get_user_deposit_address", args)?;
         // Anyone can compute the same address from public data.
         let tag = zec::deposit_tag(message.to_string().as_bytes());
         let committees = self.committees()?;
@@ -633,7 +703,12 @@ impl Session {
         let (txid, bytes) = world.chain.pay(&[Payment { value, commitment }])?;
         progress.detail(json!({ "zcash_tx": txid }));
         let mined = self.settle(progress, &txid)?;
-        self.record(&txid, "Deposit", &bytes, &mined, json!({ "value": value }));
+        let title = if account == self.account {
+            "Budget for network fees"
+        } else {
+            "Deposit"
+        };
+        self.record(&txid, title, &bytes, &mined, json!({ "value": value }));
 
         progress.step("NEAR's light client checks the deposit and the contract issues tokens");
         let args = json!({
@@ -677,7 +752,11 @@ impl Session {
 
     fn vault(&self) -> Res<[u8; 32]> {
         let committees = self.committees()?;
-        Ok(committees.last().ok_or("there is no committee yet")?.0.commitment(None))
+        Ok(committees
+            .last()
+            .ok_or("there is no committee yet")?
+            .0
+            .commitment(None))
     }
 
     /// The fee for spending `coins`, which can share signatures if they are at one address.
@@ -687,7 +766,11 @@ impl Session {
             let (committee, _) = &committees[coin.lock.epoch];
             committee.input_script_len(coin.lock.tag.as_ref())
         };
-        let longest = coins.iter().map(length).max().ok_or("there are no coins to spend")?;
+        let longest = coins
+            .iter()
+            .map(length)
+            .max()
+            .ok_or("there are no coins to spend")?;
         zec::fee(coins.len(), longest, outputs, shared)
     }
 
@@ -716,7 +799,11 @@ impl Session {
                 coin.lock.epoch == epoch && (epoch != current || coin.lock.tag.is_some())
             };
             let coins: Vec<Held> = coins.iter().filter(outside).cloned().collect();
-            let per_tx = if can_share(&coins) { coins.len() } else { SEPARATE_PER_TX };
+            let per_tx = if can_share(&coins) {
+                coins.len()
+            } else {
+                SEPARATE_PER_TX
+            };
             for coins in coins.chunks(per_tx.max(1)) {
                 moved = true;
                 let shared = can_share(coins);
@@ -728,12 +815,19 @@ impl Session {
                 self.sign_and_settle(progress, "Move into the vault", &txid, shared, false)?;
             }
         }
-        if moved { Ok(()) } else { Err("every coin is already in the vault".to_owned()) }
+        if moved {
+            Ok(())
+        } else {
+            Err("every coin is already in the vault".to_owned())
+        }
     }
 
     /// Checks that the bridge can pay the network fee of a move.
     fn afford(&self, fee: u64) -> Res<()> {
-        let metadata: Value = self.world.near.view(&self.bridge, "get_metadata", json!({}))?;
+        let metadata: Value = self
+            .world
+            .near
+            .view(&self.bridge, "get_metadata", json!({}))?;
         if amount(&metadata["cur_available_protocol_fee"])? < fee {
             return Err(
                 "this bridge has used up its budget for network fees; start a new session"
@@ -765,12 +859,13 @@ impl Session {
         let outputs = if change > 0 { 2 } else { 1 };
         let fee = self.fee(&coins, outputs, shared)?;
         if value <= fee + 10_000 {
-            return Err(format!("withdraw more than the network fee of {} ZEC", zec(fee)));
+            return Err(format!(
+                "withdraw more than the network fee of {} ZEC",
+                zec(fee)
+            ));
         }
         let wallet = self.wallet(person)?;
-        let pay = |value: u64, commitment: &[u8; 32]| {
-            json!({ "value": value, "script_pubkey": zec::output_script(commitment) })
-        };
+        let pay = |value: u64, commitment: &[u8; 32]| json!({ "value": value, "script_pubkey": zec::output_script(commitment) });
         let mut output = vec![pay(value - fee, &wallet.commitment)];
         if change > 0 {
             output.push(pay(change, &self.vault()?));
@@ -804,8 +899,7 @@ impl Session {
         first_try_ten: bool,
     ) -> Res<Settled> {
         let committees = self.committees()?;
-        let approved =
-            approved::read(&self.world.near, &self.bridge, &committees, txid, shared)?;
+        let approved = approved::read(&self.world.near, &self.bridge, &committees, txid, shared)?;
         let epoch = approved.locks[0].epoch;
         let committee = &committees[epoch].0;
         let start = Instant::now();
@@ -883,7 +977,10 @@ impl Session {
             return Err("the bridge holds no coins yet; make a deposit first".to_owned());
         }
         let total: u64 = coins.iter().map(|coin| coin.value).sum();
-        let thief = Payment { value: total / 2, commitment: [0x66; 32] };
+        let thief = Payment {
+            value: total / 2,
+            commitment: [0x66; 32],
+        };
         let expiry = self.world.chain.height() + 40;
         let txid = zec::show(Unsigned::new(&coins, &[thief], expiry, false)?.txid()?);
         progress.detail(json!({ "zcash_tx": txid, "value": total }));
@@ -918,7 +1015,11 @@ impl Session {
             return Err("this session has rotated often enough; start a new one".to_owned());
         }
         let standby: Vec<usize> = (0..OPERATORS).filter(|o| !members.contains(o)).collect();
-        let leaving: Vec<usize> = members.iter().copied().filter(|m| out.contains(m)).collect();
+        let leaving: Vec<usize> = members
+            .iter()
+            .copied()
+            .filter(|m| out.contains(m))
+            .collect();
         if leaving.is_empty() || leaving.len() > standby.len() || leaving.len() != out.len() {
             return Err(format!("choose 1 to {} current signers", standby.len()));
         }
@@ -963,8 +1064,12 @@ impl Session {
     /// Spends the same number of equal vault coins twice: with separate signatures for
     /// every coin, as NU8 requires, and with one shared set, which NU9 allows.
     fn compare(&self, progress: &Progress, count: usize) -> Res<()> {
-        progress.step("Waiting for other visitors' comparisons to finish");
-        let _turn = self.world.heavy.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        progress.step("Taking a turn, since one comparison runs at a time");
+        let _turn = self
+            .world
+            .heavy
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         // Enough for the coins, and for the fees of splitting and of merging them again.
         let coins = 2 * count as u64 * COMPARED_COIN;
         let fees = count as u64 * 600_000 + 5 * ZEC / 100;
@@ -980,10 +1085,15 @@ impl Session {
             let fee = self.fee(std::slice::from_ref(&source), batch + 1, false)?;
             let rest = source.value - fee - batch as u64 * COMPARED_COIN;
             values.push(rest);
-            progress.step(&format!("The bridge contract approves making {batch} equal vault coins"));
+            progress.step(&format!(
+                "The bridge contract approves making {batch} equal vault coins"
+            ));
             let txid = self.approve_move(progress, std::slice::from_ref(&source), &values)?;
             self.sign_and_settle(progress, "Split into equal coins", &txid, false, false)?;
-            let lock = Lock { epoch: self.state().committees.len() - 1, tag: None };
+            let lock = Lock {
+                epoch: self.state().committees.len() - 1,
+                tag: None,
+            };
             let coin = |index: usize, value: u64| Held {
                 txid: txid.clone(),
                 index: index as u32,
@@ -1003,7 +1113,10 @@ impl Session {
     }
 
     fn largest_deposit(&self, at_least: u64) -> Res<Held> {
-        let coins = self.coins()?.into_iter().filter(|coin| coin.lock.tag.is_some());
+        let coins = self
+            .coins()?
+            .into_iter()
+            .filter(|coin| coin.lock.tag.is_some());
         coins
             .max_by_key(|coin| coin.value)
             .filter(|coin| coin.value >= at_least)
@@ -1018,14 +1131,22 @@ impl Session {
         for coins in coins.chunks(per_tx) {
             let cost = self.fee(coins, 1, shared)?;
             self.afford(cost)?;
-            let how = if shared { "with one set of signatures" } else { "separately" };
+            let how = if shared {
+                "with one set of signatures"
+            } else {
+                "separately"
+            };
             progress.step(&format!(
                 "The bridge contract approves spending {} coins {how}",
                 coins.len()
             ));
             let total: u64 = coins.iter().map(|coin| coin.value).sum();
             let txid = self.approve_move(progress, coins, &[total - cost])?;
-            let title = if shared { "Merge, signed together" } else { "Merge, signed separately" };
+            let title = if shared {
+                "Merge, signed together"
+            } else {
+                "Merge, signed separately"
+            };
             let settled = self.sign_and_settle(progress, title, &txid, shared, false)?;
             bytes += settled.bytes;
             fee += settled.fee;
@@ -1087,7 +1208,8 @@ impl<'a> Signatures<'a> {
                 .collect();
             let mut missing = json!({});
             while self.have.len() < needed && !waiting.is_empty() {
-                let batch = waiting.split_off(waiting.len() - waiting.len().min(needed - self.have.len()));
+                let batch =
+                    waiting.split_off(waiting.len() - waiting.len().min(needed - self.have.len()));
                 for (operator, reply) in self.session.ask(&batch, "/sign", &self.body) {
                     match reply {
                         Ok(reply) => self.have.push(read_signatures(operator, &reply)?),
@@ -1124,7 +1246,11 @@ fn read_signatures(operator: usize, reply: &Value) -> Res<Signed> {
     let signatures = reply["signatures"].as_array().ok_or("no signatures")?;
     let signatures = signatures.iter().map(bytes).collect::<Res<_>>()?;
     let public_key = bytes(&reply["public_key"])?;
-    Ok(Signed { operator, public_key, signatures })
+    Ok(Signed {
+        operator,
+        public_key,
+        signatures,
+    })
 }
 
 /// Puts the signatures into the transaction.
@@ -1197,14 +1323,23 @@ mod tests {
 
     fn held(value: u64, epoch: usize, tag: Option<[u8; 32]>) -> Held {
         let lock = Lock { epoch, tag };
-        Held { txid: "00".repeat(32), index: 0, value, lock }
+        Held {
+            txid: "00".repeat(32),
+            index: 0,
+            value,
+            lock,
+        }
     }
 
     #[test]
     fn picks_the_fewest_coins_with_change_below_the_smallest() {
         let coins = [3, 9, 5, 1].map(|value| held(value, 0, None));
         let values = |target| -> Vec<u64> {
-            pick(&coins, target).unwrap().iter().map(|coin| coin.value).collect()
+            pick(&coins, target)
+                .unwrap()
+                .iter()
+                .map(|coin| coin.value)
+                .collect()
         };
         assert_eq!(values(4), [9]);
         assert_eq!(values(10), [9, 5]);
@@ -1221,7 +1356,11 @@ mod tests {
     fn one_transaction_never_mixes_committees() {
         let coins = [held(9, 0, None), held(4, 1, None), held(2, 1, None)];
         let epochs = |target| -> Vec<usize> {
-            pick(&coins, target).unwrap().iter().map(|coin| coin.lock.epoch).collect()
+            pick(&coins, target)
+                .unwrap()
+                .iter()
+                .map(|coin| coin.lock.epoch)
+                .collect()
         };
         assert_eq!(epochs(5), [1, 1]);
         assert_eq!(epochs(7), [0]);

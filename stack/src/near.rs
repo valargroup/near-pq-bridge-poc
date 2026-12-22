@@ -312,7 +312,10 @@ impl Near {
 
 /// Fails if any call in the transaction failed, also one whose result nobody waited for.
 fn outcome(reply: &Value) -> Res<Outcome> {
-    let calls = reply["receipts_outcome"].as_array().cloned().unwrap_or_default();
+    let calls = reply["receipts_outcome"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     let mut gas = 0;
     let mut logs = vec![];
     for call in calls.iter().chain([&reply["transaction_outcome"]]) {
@@ -332,7 +335,10 @@ fn outcome(reply: &Value) -> Res<Outcome> {
     let value = reply["status"]["SuccessValue"].as_str().unwrap_or_default();
     let value = STANDARD.decode(value).map_err(text)?;
     Ok(Outcome {
-        hash: reply["transaction"]["hash"].as_str().unwrap_or_default().to_owned(),
+        hash: reply["transaction"]["hash"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
         gas,
         value: serde_json::from_slice(&value).unwrap_or(Value::Null),
         logs,
