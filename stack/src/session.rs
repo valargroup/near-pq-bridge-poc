@@ -461,7 +461,7 @@ impl Session {
                 let name = format!("{person}.{}", self.account);
                 others.push(scope.spawn(move || create(name, 1, None, None)));
             }
-            let keys = self.new_keys(&members)?;
+            let keys = self.new_keys(&members, false)?;
             for other in others {
                 other.join().map_err(text)??;
             }
@@ -538,8 +538,8 @@ impl Session {
     }
 
     /// Asks these operators for new keys, at the same time.
-    fn new_keys(&self, operators: &[usize]) -> Res<Vec<String>> {
-        let body = json!({ "session": self.id, "bridge": self.bridge });
+    fn new_keys(&self, operators: &[usize], hurry: bool) -> Res<Vec<String>> {
+        let body = json!({ "session": self.id, "bridge": self.bridge, "hurry": hurry });
         let replies = self.ask(operators, "/key", &body);
         let mut keys = vec![];
         for (operator, reply) in replies {
@@ -1033,7 +1033,7 @@ impl Session {
         progress.set("leaving", json!(leaving));
         progress.set("joining", json!(joining));
         progress.step("The new signers make their own keys");
-        let new_keys = self.new_keys(joining)?;
+        let new_keys = self.new_keys(joining, true)?;
         let mut keys = self.member_keys(&members, &leaving)?;
         keys.extend(new_keys);
         members.retain(|m| !leaving.contains(m));

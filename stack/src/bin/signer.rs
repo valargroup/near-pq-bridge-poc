@@ -46,7 +46,10 @@ impl Signer {
     fn handle(&self, request: &Request) -> Res<Value> {
         let session = request.body["session"].as_str().ok_or("no session")?;
         match request.path.as_str() {
-            "/key" => self.key(session, request.body["bridge"].as_str().ok_or("no bridge")?),
+            "/key" => {
+                let bridge = request.body["bridge"].as_str().ok_or("no bridge")?;
+                self.key(session, bridge, request.body["hurry"] == true)
+            }
             "/power" => {
                 let online = request.body["online"].as_bool().ok_or("no online")?;
                 self.seat(session)?.lock().map_err(text)?.online = online;
@@ -70,9 +73,19 @@ impl Signer {
     }
 
     /// Takes a new key for this bridge and returns the public half. The operator keeps its
-    /// older keys, since coins of an earlier committee may still need them.
-    fn key(&self, session: &str, bridge: &str) -> Res<Value> {
-        let key = self.stock.lock().map_err(text)?.recv().map_err(text)?;
+    /// older keys, since coins of an earlier committee may still need them. In a `hurry` it
+    /// does not wait for the stock, whose keys are made only when the machine has time.
+    fn key(&self, session: &str, bridge: &str, hurry: bool) -> Res<Value> {
+        let ready = if hurry {
+            // Another request may be holding the stock while it waits.
+            self.stock
+                .try_lock()
+                .ok()
+                .and_then(|stock| stock.try_recv().ok())
+        } else {
+            Some(self.stock.lock().map_err(text)?.recv().map_err(text)?)
+        };
+        let key = ready.map_or_else(new_key, Ok)?;
         let public_key = hex::encode(key.public_key());
         let seat = {
             let mut seats = self.seats.lock().map_err(text)?;
@@ -125,6 +138,13 @@ impl Signer {
     }
 }
 
+fn new_key() -> Res<SigningKey> {
+    let mut seed = [0; SEED_BYTES];
+    getrandom::fill(&mut seed).map_err(text)?;
+    // A custody key may sign 2^28 times.
+    Ok(SigningKey::from_seed(KeyMode::Custody, &seed))
+}
+
 /// Makes keys for as long as there is room for them.
 fn make_keys(stock: &SyncSender<SigningKey>) -> Res<()> {
     // Everything else on the machine goes first. The threads that make a key inherit this.
@@ -133,11 +153,7 @@ fn make_keys(stock: &SyncSender<SigningKey>) -> Res<()> {
         libc::setpriority(libc::PRIO_PROCESS, 0, 19);
     }
     loop {
-        let mut seed = [0; SEED_BYTES];
-        getrandom::fill(&mut seed).map_err(text)?;
-        // A custody key may sign 2^28 times.
-        let key = SigningKey::from_seed(KeyMode::Custody, &seed);
-        stock.send(key).map_err(text)?;
+        stock.send(new_key()?).map_err(text)?;
     }
 }
 
