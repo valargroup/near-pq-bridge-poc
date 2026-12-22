@@ -50,7 +50,7 @@ const OUTPUTS_PER_TX: usize = 50;
 /// How long a transaction waits for enough signers.
 const PATIENCE: Duration = Duration::from_secs(15 * 60);
 /// How long a new bridge waits for its keys when many start at once.
-const KEY_PATIENCE: Duration = Duration::from_secs(12 * 60);
+const KEY_PATIENCE: Duration = Duration::from_secs(25 * 60);
 const MAX_OPERATIONS: usize = 60;
 const MAX_ROTATIONS: usize = 8;
 

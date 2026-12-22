@@ -20,7 +20,7 @@ import urllib.request
 
 URL, VISITORS, ROUNDS = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 ZEC = 100_000_000
-PATIENCE = 900
+PATIENCE = 1800
 
 lock = threading.Lock()
 times = collections.defaultdict(list)
