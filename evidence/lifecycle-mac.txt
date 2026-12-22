@@ -1,29 +1,29 @@
-  create: 0.0 s
+  create: 19.7 s
 deposits
-  deposit: 4.7 s
-  deposit: 4.5 s
+  deposit: 5.9 s
+  deposit: 5.9 s
 gathering into the vault
-  gather: 8.0 s
+  gather: 7.2 s
   gather: 0.2 s
 a withdrawal with five signers offline
-  withdraw: 6.7 s
+  withdraw: 7.0 s
 a withdrawal with six signers offline waits, and finishes when one returns
-  ten signatures: 1.8 s
-  the rest of the withdrawal: 5.1 s
+  ten signatures: 1.9 s
+  the rest of the withdrawal: 5.8 s
 attacks
-  withdraw: 6.2 s
+  withdraw: 7.2 s
   the node on ten signatures: failed to validate tx: WtxId("private"), error: transaction did not pass consensus validation: could not verify a transparent script: post-quantum input failed: the PQ spending script evaluated to false
   steal: 0.2 s
 rotation, and a late deposit to the old address
-  deposit: 4.5 s
-  rotate: 9.0 s
-  deposit: 4.5 s
-  gather: 6.0 s
-  rotate: 7.1 s
-  withdraw: 6.5 s
+  deposit: 5.2 s
+  rotate: 7.9 s
+  deposit: 5.4 s
+  gather: 7.2 s
+  rotate: 7.8 s
+  withdraw: 7.3 s
 separate and shared signatures
-  compare: 43.4 s
-  separately: {'bytes': 867336, 'coins': 10, 'fee': 5435000, 'signatures': 110, 'signing_ms': 2595, 'transactions': 4}
-  together:   {'bytes': 87182, 'coins': 10, 'fee': 555000, 'signatures': 11, 'signing_ms': 222, 'transactions': 1}
+  compare: 214.3 s
+  separately: {'bytes': 867336, 'coins': 10, 'fee': 5435000, 'signatures': 110, 'signing_ms': 843, 'transactions': 4}
+  together:   {'bytes': 87182, 'coins': 10, 'fee': 555000, 'signatures': 11, 'signing_ms': 46, 'transactions': 1}
 every transaction can be inspected
 PASS

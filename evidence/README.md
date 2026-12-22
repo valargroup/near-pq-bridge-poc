@@ -1,9 +1,11 @@
 # Evidence
 
 Raw output of the checks behind the demo, printed by the scripts in this repository. All of it
-was made on 22 December 2026 from commit `ce2f581`, which is also what the demo server ran. The
-Zcash suite needed the test file added in `4a4cdcf`, and no other code changed between the two.
-Local folder names were shortened to `.`, and nothing else was changed.
+was made on 22 December 2026. The three `contract-` files come from commit `ce2f581`, plus the test
+file added in `4a4cdcf` for the Zcash suite. The contracts have not changed since. All other files
+come from commit `da2bfde`, which is also what the demo server ran. Local folder names were
+shortened to `.`, and nothing else was changed. `page-server.txt` joins the output of four runs,
+with a line above each.
 
 | Claim | Raw output | Made by |
 | --- | --- | --- |
@@ -11,7 +13,9 @@ Local folder names were shortened to `.`, and nothing else was changed.
 | Deposits, withdrawals and replacing signers work, and the coins held match the tokens issued after every step | [lifecycle-mac.txt](lifecycle-mac.txt), [lifecycle-server.txt](lifecycle-server.txt) | `python3 tests/lifecycle.py [URL]` |
 | Ten signatures are not enough: the withdrawal waits, and the Zcash node refuses a transaction that has only ten | the same two files | the same script |
 | Signers refuse a payment that the contract did not approve | the same two files | the same script |
-| Twenty visitors can use the demo at once. Right after a restart, starting a bridge took up to 13 minutes, because the signers' keys must be made again | [rehearsal-server-after-restart.txt](rehearsal-server-after-restart.txt) | `python3 tests/rehearse.py URL 20 1` |
+| Twenty people can go through the whole page at the same time. In four runs of twenty browser windows, no wait was longer than 18 seconds | [page-server.txt](page-server.txt) | `node tests/page.mjs PAGE_URL 20 1 OUT_DIR`, four times |
+| Twenty visitors can follow each other without a pause. Fewer bridges are then ready, so starting one took up to 23 seconds, after up to 29 seconds for a place that a closed page still held | [rehearsal-server.txt](rehearsal-server.txt) | `python3 tests/rehearse.py URL 20 3` |
+| After a restart, the first bridge is ready in about a minute, and twenty are ready in about 15 minutes. Until then, a crowd has to wait longer | [restart-server.txt](restart-server.txt) | reading `prepared` from `/api/status` after `systemctl start near-pq-demo-restart` |
 | The demo keeps to its limits, and closed pages make room for new visitors | [limits-mac.txt](limits-mac.txt) | `python3 tests/limits.py URL` |
 | The contract accepts only what the committee may do | [contract-committee-tests.txt](contract-committee-tests.txt) | the `committee` tests in `contracts/` with the `demo-chain` feature |
 | NEAR's own tests still pass with our change in place | [contract-zcash-suite.txt](contract-zcash-suite.txt), [contract-bitcoin-suite.txt](contract-bitcoin-suite.txt) | `cargo nextest run` in `contracts/`, once per chain |

@@ -1,0 +1,23 @@
+restarted
+answers after 14 s
+after 14 s: 0 prepared
+after 65 s: 1 prepared
+after 113 s: 2 prepared
+after 165 s: 3 prepared
+after 209 s: 4 prepared
+after 253 s: 5 prepared
+after 297 s: 6 prepared
+after 341 s: 7 prepared
+after 388 s: 8 prepared
+after 431 s: 9 prepared
+after 475 s: 10 prepared
+after 518 s: 11 prepared
+after 562 s: 12 prepared
+after 606 s: 13 prepared
+after 653 s: 14 prepared
+after 697 s: 15 prepared
+after 743 s: 16 prepared
+after 787 s: 17 prepared
+after 830 s: 18 prepared
+after 874 s: 19 prepared
+after 914 s: 20 prepared

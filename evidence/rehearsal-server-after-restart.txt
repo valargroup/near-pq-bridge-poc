@@ -1,8 +1,0 @@
-round 1: 20 of 20 visitors finished everything, 851 s
-  get a place: 20 times, typically 0.6 s, at most 17.2 s
-  start a bridge: 20 times, typically 351.7 s, at most 792.5 s
-  deposit: 20 times, typically 6.5 s, at most 8.0 s
-  withdraw: 20 times, typically 7.4 s, at most 11.7 s
-  replace a signer: 10 times, typically 9.2 s, at most 9.7 s
-  asked again for a place: 3 times
-PASS

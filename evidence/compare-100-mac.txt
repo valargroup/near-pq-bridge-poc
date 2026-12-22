@@ -1,4 +1,4 @@
-  create: 0.0 s
-  compare: 257.8 s
-{"separate": {"bytes": 8672766, "coins": 100, "fee": 54335000, "signatures": 1100, "signing_ms": 21881, "transactions": 34, "confirmation_gas": 609068979771620}}
-{"together": {"bytes": 91052, "coins": 100, "fee": 675000, "signatures": 11, "signing_ms": 127, "transactions": 1, "confirmation_gas": 22668746751947}}
+  create: 16.6 s
+  compare: 261.8 s
+{"separate": {"bytes": 8672766, "coins": 100, "fee": 54335000, "signatures": 1100, "signing_ms": 8304, "transactions": 34, "confirmation_gas": 612430818423548}}
+{"together": {"bytes": 91052, "coins": 100, "fee": 675000, "signatures": 11, "signing_ms": 80, "transactions": 1, "confirmation_gas": 22749499145147}}

@@ -61,4 +61,5 @@ python3 tests/lifecycle.py        # every operation, checking the books after ea
 python3 tests/compare.py 100      # 100 coins, signed separately and together
 ```
 
-`tests/rehearse.py` plays many visitors at once. `tests/limits.py` says how to start a demo for it.
+`tests/rehearse.py` plays many visitors at once. `tests/page.mjs` does the same in real browser
+windows on the web page. `tests/limits.py` says how to start a demo for it.

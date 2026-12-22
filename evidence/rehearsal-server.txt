@@ -1,0 +1,10 @@
+round 1: 20 of 20 visitors finished everything, 50 s
+round 2: 20 of 20 visitors finished everything, 88 s
+round 3: 20 of 20 visitors finished everything, 78 s
+  get a place: 60 times, typically 0.7 s, at most 28.7 s
+  start a bridge: 60 times, typically 7.4 s, at most 22.4 s
+  deposit: 60 times, typically 7.8 s, at most 10.1 s
+  withdraw: 60 times, typically 10.7 s, at most 13.9 s
+  replace a signer: 30 times, typically 11.3 s, at most 14.6 s
+  asked again for a place: 84 times
+PASS
