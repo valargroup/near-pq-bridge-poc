@@ -2,14 +2,16 @@
 //! them anywhere. It signs a transaction only after reading from NEAR itself that the
 //! bridge contract approved that exact transaction.
 //!
-//! Usage: signer PORT NEAR_URL
+//! Usage: signer PORT NEAR_URL TURN_FILE
 use std::{
     collections::HashMap,
+    fs::File,
     sync::{
         Arc, Mutex,
         mpsc::{Receiver, SyncSender, sync_channel},
     },
     thread,
+    time::Duration,
 };
 
 use near_pq_stack::{
@@ -33,8 +35,9 @@ struct Seat {
 const MAX_KEYS: usize = 10;
 
 /// New keys kept ready. Making one takes a server seconds of all its processors, so an operator
-/// makes them ahead of time. Each is used for one bridge only.
-const STOCK: usize = 4;
+/// makes them ahead of time, enough for every place in the demo to be taken three times over.
+/// Each is used for one bridge only. A key takes about 2 MB of memory.
+const STOCK: usize = 64;
 
 struct Signer {
     near: Near,
@@ -74,18 +77,15 @@ impl Signer {
 
     /// Takes a new key for this bridge and returns the public half. The operator keeps its
     /// older keys, since coins of an earlier committee may still need them. In a `hurry` it
-    /// does not wait for the stock, whose keys are made only when the machine has time.
+    /// makes one if the stock is empty. Otherwise it says so at once, and the coordinator asks
+    /// again: a request that waited here would keep others from being signed.
     fn key(&self, session: &str, bridge: &str, hurry: bool) -> Res<Value> {
-        let ready = if hurry {
-            // Another request may be holding the stock while it waits.
-            self.stock
-                .try_lock()
-                .ok()
-                .and_then(|stock| stock.try_recv().ok())
-        } else {
-            Some(self.stock.lock().map_err(text)?.recv().map_err(text)?)
+        let ready = self.stock.lock().map_err(text)?.try_recv().ok();
+        let key = match ready {
+            Some(key) => key,
+            None if hurry => new_key()?,
+            None => return Ok(json!({ "public_key": null })),
         };
-        let key = ready.map_or_else(new_key, Ok)?;
         let public_key = hex::encode(key.public_key());
         let seat = {
             let mut seats = self.seats.lock().map_err(text)?;
@@ -145,25 +145,33 @@ fn new_key() -> Res<SigningKey> {
     Ok(SigningKey::from_seed(KeyMode::Custody, &seed))
 }
 
-/// Makes keys for as long as there is room for them.
-fn make_keys(stock: &SyncSender<SigningKey>) -> Res<()> {
+/// Makes keys for as long as there is room for them. A key uses every processor, so the signers
+/// of one machine take turns with `turn`, a file they share. Otherwise they starve the nodes.
+fn make_keys(stock: &SyncSender<SigningKey>, turn: &File) -> Res<()> {
     // Everything else on the machine goes first. The threads that make a key inherit this.
     #[cfg(target_os = "linux")]
     unsafe {
-        libc::setpriority(libc::PRIO_PROCESS, 0, 19);
+        let normal = libc::sched_param { sched_priority: 0 };
+        libc::sched_setscheduler(0, libc::SCHED_IDLE, &raw const normal);
     }
     loop {
-        stock.send(new_key()?).map_err(text)?;
+        turn.lock().map_err(text)?;
+        let key = new_key();
+        turn.unlock().map_err(text)?;
+        stock.send(key?).map_err(text)?;
+        // Let another signer have the next turn, so that their stocks grow together.
+        thread::sleep(Duration::from_millis(20));
     }
 }
 
 fn main() -> Res<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [port, near] = args.as_slice() else {
-        return Err("usage: signer PORT NEAR_URL".to_owned());
+    let [port, near, turn] = args.as_slice() else {
+        return Err("usage: signer PORT NEAR_URL TURN_FILE".to_owned());
     };
+    let turn = File::create(turn).map_err(|e| format!("{turn}: {e}"))?;
     let (sender, stock) = sync_channel(STOCK);
-    thread::spawn(move || make_keys(&sender));
+    thread::spawn(move || make_keys(&sender, &turn));
     let signer = Signer {
         near: Near::reader(near),
         stock: Mutex::new(stock),

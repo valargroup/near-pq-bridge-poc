@@ -2,7 +2,8 @@
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
-    time::Duration,
+    thread,
+    time::{Duration, Instant},
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -17,10 +18,10 @@ use crate::{Res, text};
 pub const TGAS: u64 = 1_000_000_000_000;
 pub const NEAR: u128 = 1_000_000_000_000_000_000_000_000;
 
-/// How often to send a transaction before giving up.
-const ATTEMPTS: usize = 5;
-/// How often to ask for a result. The node answers after a few seconds if there is none yet.
-const PATIENCE: usize = 12;
+/// How long to keep trying to get a transaction run. A node with much to do can take a while.
+const PATIENCE: Duration = Duration::from_secs(180);
+/// How long a new account can take to be in a final block.
+const NEW_ACCOUNT: Duration = Duration::from_secs(30);
 
 /// An ed25519 public key as NEAR encodes it, after the key type byte.
 #[derive(BorshSerialize, Clone)]
@@ -112,8 +113,8 @@ type Nonce = Arc<Mutex<Option<u64>>>;
 pub struct Near {
     url: String,
     key: Arc<SigningKey>,
-    /// The last nonce of each account. The lock is held until its transaction is in a
-    /// block, since a later one that overtakes it makes its nonce invalid.
+    /// The last nonce of each account. The lock is held until its transaction has run, since
+    /// a later one that overtakes it makes its nonce invalid.
     nonces: Arc<Mutex<HashMap<String, Nonce>>>,
 }
 
@@ -186,61 +187,65 @@ impl Near {
             nonces.entry(signer.to_owned()).or_default().clone()
         };
         let mut last = lock.lock().map_err(text)?;
-        let public_key = self.public_key();
         let nonce = match *last {
             Some(nonce) => nonce,
-            None => {
-                let key = self.rpc(
-                    "query",
-                    json!({
-                        "request_type": "view_access_key", "finality": "optimistic",
-                        "account_id": signer,
-                        "public_key": format!("ed25519:{}", bs58::encode(public_key.1).into_string()),
-                    }),
-                )?;
-                key["nonce"].as_u64().ok_or("no access key")?
-            }
+            None => self.nonce(signer)?,
         } + 1;
         *last = Some(nonce);
         let tx = Transaction {
             signer_id: signer.to_owned(),
-            public_key,
+            public_key: self.public_key(),
             nonce,
             receiver_id: receiver.to_owned(),
             block_hash: [0; 32],
             actions,
         };
-        let included = self.include(signer, &tx);
-        if included.is_err() {
+        let result = self.run(signer, &tx);
+        if result.is_err() {
             *last = None;
         }
-        drop(last);
-        let hash = included?;
-        for _ in 0..PATIENCE {
-            match self.wait(signer, &hash, "EXECUTED_OPTIMISTIC") {
-                Err(error) if error.contains("TIMEOUT_ERROR") => {}
-                result => return outcome(&result?),
+        outcome(&result?)
+    }
+
+    /// Sends a transaction until it has run.
+    fn run(&self, signer: &str, tx: &Transaction) -> Res<Value> {
+        let start = Instant::now();
+        let mut hashes = vec![self.submit(tx.clone())?];
+        while start.elapsed() < PATIENCE {
+            for hash in hashes.iter().rev() {
+                match self.wait(signer, hash) {
+                    Err(error) if error.contains("TIMEOUT_ERROR") => {}
+                    result => return result,
+                }
+            }
+            // A busy node can lose a transaction, also one that was in a block it then gave up,
+            // and it ignores that one if it comes again. Each version names a newer block. All
+            // have the same nonce, so only one can ever run.
+            if self.nonce(signer)? < tx.nonce {
+                hashes.push(self.submit(tx.clone())?);
             }
         }
         Err("the NEAR node did not run the transaction in time".to_owned())
     }
 
-    /// Sends a transaction until it is in a block. Returns its hash.
-    fn include(&self, signer: &str, tx: &Transaction) -> Res<String> {
-        let mut hashes = vec![];
-        for _ in 0..ATTEMPTS {
-            // A busy node can lose a transaction and then ignores it if it comes again. Each
-            // version names a newer block. All have the same nonce, so only one can ever run.
-            hashes.push(self.submit(tx.clone())?);
-            for hash in hashes.iter().rev() {
-                match self.wait(signer, hash, "INCLUDED") {
-                    Ok(_) => return Ok(hash.clone()),
-                    Err(error) if error.contains("TIMEOUT_ERROR") => {}
-                    Err(error) => return Err(error),
-                }
+    /// The last nonce that this account used, in the last final block. A busy node can still give
+    /// up a newer one. An account created there gets another first nonce when it is created
+    /// again, and then ignores a transaction that counts from the old one.
+    fn nonce(&self, account: &str) -> Res<u64> {
+        let key = bs58::encode(self.public_key().1).into_string();
+        let query = json!({
+            "request_type": "view_access_key", "finality": "final",
+            "account_id": account, "public_key": format!("ed25519:{key}"),
+        });
+        let start = Instant::now();
+        loop {
+            match self.rpc("query", query.clone()) {
+                Ok(key) => return key["nonce"].as_u64().ok_or("no access key".to_owned()),
+                // The account may be too new.
+                Err(error) if start.elapsed() > NEW_ACCOUNT => return Err(error),
+                Err(_) => thread::sleep(Duration::from_millis(200)),
             }
         }
-        Err("the NEAR node lost the transaction".to_owned())
     }
 
     /// Signs and sends a transaction without waiting for it. Returns its hash.
@@ -261,10 +266,12 @@ impl Near {
         Ok(bs58::encode(hash).into_string())
     }
 
-    fn wait(&self, signer: &str, hash: &str, until: &str) -> Res<Value> {
+    /// The result of a transaction in a final block, or an error if it has none after a few
+    /// seconds.
+    fn wait(&self, signer: &str, hash: &str) -> Res<Value> {
         self.rpc(
             "tx",
-            json!({ "tx_hash": hash, "sender_account_id": signer, "wait_until": until }),
+            json!({ "tx_hash": hash, "sender_account_id": signer, "wait_until": "EXECUTED" }),
         )
     }
 

@@ -51,15 +51,15 @@ first=
 signers=()
 for n in $(seq 1 20); do
   signer_port=$((port + 10 + n))
-  $first "$bin/signer" "$signer_port" "http://127.0.0.1:$near_port" > "$data/signer-$n.log" 2>&1 &
+  $first "$bin/signer" "$signer_port" "http://127.0.0.1:$near_port" "$data/turn" > "$data/signer-$n.log" 2>&1 &
   pids+=($!)
   signers+=("http://127.0.0.1:$signer_port")
 done
 
 jq -n --arg listen "127.0.0.1:$port" --arg zcash "http://127.0.0.1:$((port + 1))" \
   --arg data "$data" --arg near "http://127.0.0.1:$near_port" --arg contracts "$here/../res" \
-  --argjson max "${MAX_SESSIONS:-12}" --argjson own "${MAX_SESSIONS_PER_VISITOR:-3}" \
-  --argjson idle "${IDLE_MINUTES:-60}" '{
+  --argjson max "${MAX_SESSIONS:-20}" --argjson own "${MAX_SESSIONS_PER_VISITOR:-20}" \
+  --argjson idle "${IDLE_MINUTES:-15}" '{
     listen: $listen, zcash_url: $zcash, zcash_cookie: ($data + "/zcash/.cookie"),
     near_url: $near, near_key: ($data + "/near/validator_key.json"), contracts: $contracts,
     max_sessions: $max, max_sessions_per_visitor: $own, idle_minutes: $idle,

@@ -43,7 +43,7 @@ struct Server {
     world: Arc<World>,
     config: Config,
     /// Sessions by ID, with the visitor who started each.
-    sessions: Mutex<HashMap<String, (String, Arc<Session>)>>,
+    sessions: Mutex<Sessions>,
     /// A bridge set up in advance, so that a visitor does not wait for it.
     spare: Mutex<Option<Arc<Session>>>,
 }
@@ -93,30 +93,22 @@ impl Server {
 
     fn create(&self, client: &str) -> Res<Value> {
         let mut sessions = self.sessions.lock().map_err(text)?;
-        let own = sessions
-            .values()
-            .filter(|(owner, _)| owner == client)
-            .count();
-        if own >= self.config.max_sessions_per_visitor {
-            // A closed page does not end its session, so its place goes to the new one.
-            let unwatched = sessions
-                .iter()
-                .filter(|(_, (owner, session))| owner == client && !session.is_busy())
-                .map(|(id, (_, session))| (unseen(session), id.clone()))
-                .max()
-                .filter(|(time, _)| *time >= UNWATCHED);
-            let Some((_, id)) = unwatched else {
-                return Err(format!(
-                    "{own} bridges are already open from your network; close the page of one, \
-                     wait half a minute and try again"
-                ));
-            };
-            if let Some((_, session)) = sessions.remove(&id) {
-                thread::spawn(move || session.forget());
-            }
+        let own = |sessions: &Sessions| sessions.values().filter(|(o, _)| o == client).count();
+        if own(&sessions) >= self.config.max_sessions_per_visitor {
+            free_place(&mut sessions, |owner| owner == client);
+        }
+        if own(&sessions) >= self.config.max_sessions_per_visitor {
+            return Err(format!(
+                "{} bridges are already open from your network; close the page of one, \
+                 wait half a minute and try again",
+                own(&sessions)
+            ));
         }
         if sessions.len() >= self.config.max_sessions {
-            return Err("the demo is full right now; try again later".to_owned());
+            free_place(&mut sessions, |_| true);
+        }
+        if sessions.len() >= self.config.max_sessions {
+            return Err("every place in the demo is in use; try again in a minute".to_owned());
         }
         let session = match self.spare.lock().map_err(text)?.take() {
             Some(spare) if spare.is_busy() || spare.is_ready() => spare,
@@ -152,6 +144,22 @@ impl Server {
         };
         ended.iter().for_each(|session| session.forget());
         Ok(())
+    }
+}
+
+type Sessions = HashMap<String, (String, Arc<Session>)>;
+
+/// Ends the session of one of these visitors that nobody has looked at for the longest time. A
+/// closed page does not end its session, so its place goes to the next one.
+fn free_place(sessions: &mut Sessions, whose: impl Fn(&str) -> bool) {
+    let unwatched = sessions
+        .iter()
+        .filter(|(_, (owner, session))| whose(owner) && !session.is_busy())
+        .map(|(id, (_, session))| (unseen(session), id.clone()))
+        .max()
+        .filter(|(time, _)| *time >= UNWATCHED);
+    if let Some((_, session)) = unwatched.and_then(|(_, id)| sessions.remove(&id)) {
+        thread::spawn(move || session.forget());
     }
 }
 
@@ -221,6 +229,7 @@ fn main() -> Res<()> {
         token_code: code("nbtc")?,
         root,
         heavy: Mutex::new(()),
+        keys: Mutex::new(()),
     });
     let listen = config.listen.clone();
     let server = Arc::new(Server {

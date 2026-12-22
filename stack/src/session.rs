@@ -49,6 +49,8 @@ const SEPARATE_PER_TX: usize = 3;
 const OUTPUTS_PER_TX: usize = 50;
 /// How long a transaction waits for enough signers.
 const PATIENCE: Duration = Duration::from_secs(15 * 60);
+/// How long a new bridge waits for its keys when many start at once.
+const KEY_PATIENCE: Duration = Duration::from_secs(12 * 60);
 const MAX_OPERATIONS: usize = 60;
 const MAX_ROTATIONS: usize = 8;
 
@@ -64,6 +66,9 @@ pub struct World {
     pub root: String,
     /// Held during a comparison, the only operation with many large transactions.
     pub heavy: Mutex<()>,
+    /// Held while a new bridge collects its keys, so that bridges waiting for keys get them
+    /// one after another instead of each holding a part.
+    pub keys: Mutex<()>,
 }
 
 /// One coin of the bridge.
@@ -501,7 +506,7 @@ impl Session {
                 let name = format!("{person}.{}", self.account);
                 others.push(scope.spawn(move || create(name, 1, None, None)));
             }
-            let keys = self.new_keys(&members, false)?;
+            let keys = self.stocked_keys(progress, &members)?;
             for other in others {
                 other.join().map_err(text)??;
             }
@@ -577,21 +582,51 @@ impl Session {
         })
     }
 
-    /// Asks these operators for new keys, at the same time.
-    fn new_keys(&self, operators: &[usize], hurry: bool) -> Res<Vec<String>> {
+    /// Asks these operators for new keys, at the same time. In a `hurry` they make a key if
+    /// none is ready. Otherwise the reply names those that have none.
+    fn new_keys(&self, operators: &[usize], hurry: bool) -> Res<(Vec<String>, Vec<usize>)> {
         let body = json!({ "session": self.id, "bridge": self.bridge, "hurry": hurry });
         let replies = self.ask(operators, "/key", &body);
-        let mut keys = vec![];
+        let (mut keys, mut without) = (vec![], vec![]);
         for (operator, reply) in replies {
             let reply = reply.map_err(|e| format!("signer {}: {e}", operator + 1))?;
-            let key = reply["public_key"]
-                .as_str()
-                .ok_or("no public key")?
-                .to_owned();
-            self.state().owners.insert(key.clone(), operator);
-            keys.push(key);
+            match reply["public_key"].as_str() {
+                Some(key) => {
+                    self.state().owners.insert(key.to_owned(), operator);
+                    keys.push(key.to_owned());
+                }
+                None => without.push(operator),
+            }
         }
-        Ok(keys)
+        Ok((keys, without))
+    }
+
+    /// One key from each of these operators, which make them ahead of time. When many bridges
+    /// start at once the keys run out, and this waits for new ones.
+    fn stocked_keys(&self, progress: &Progress, operators: &[usize]) -> Res<Vec<String>> {
+        let _turn = self
+            .world
+            .keys
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let start = Instant::now();
+        let mut keys = vec![];
+        let mut missing = operators.to_vec();
+        loop {
+            let (new, without) = self.new_keys(&missing, false)?;
+            keys.extend(new);
+            if without.is_empty() {
+                return Ok(keys);
+            }
+            if start.elapsed() > KEY_PATIENCE {
+                return Err("the signers are too busy to make keys; try again later".to_owned());
+            }
+            missing = without;
+            progress.detail(json!({
+                "note": "Many bridges are starting, so the signers are still making keys for yours",
+            }));
+            thread::sleep(Duration::from_millis(500));
+        }
     }
 
     /// Sends the same request to several operators at the same time.
@@ -1072,7 +1107,7 @@ impl Session {
         progress.set("leaving", json!(leaving));
         progress.set("joining", json!(joining));
         progress.step("The new signers make their own keys");
-        let new_keys = self.new_keys(joining, true)?;
+        let (new_keys, _) = self.new_keys(joining, true)?;
         let mut keys = self.member_keys(&members, &leaving)?;
         keys.extend(new_keys);
         members.retain(|m| !leaving.contains(m));

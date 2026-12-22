@@ -31,7 +31,7 @@ def refused(reply, why):
 first = request("/api/sessions", {}, "192.0.2.1")["id"]
 refused(request("/api/sessions", {}, "192.0.2.1"), "already open from your network")
 second = request("/api/sessions", {}, "192.0.2.2")["id"]
-refused(request("/api/sessions", {}, "192.0.2.3"), "demo is full")
+refused(request("/api/sessions", {}, "192.0.2.3"), "every place in the demo is in use")
 print("  limits: ok", flush=True)
 
 while request(f"/api/sessions/{first}")["busy"]:
@@ -44,6 +44,7 @@ for action, body in {
     "power": {"operators": [99], "online": False},
     "destroy": {},
 }.items():
+    request(f"/api/sessions/{second}")  # As its open page would, or it ends.
     reply = request(f"{path}/{action}", body, "192.0.2.1")
     if "error" not in reply:
         # Some requests can only be judged against the chain, so they fail after they start.
@@ -62,6 +63,14 @@ assert "error" not in request(path), "a session in use ended"
 newer = request("/api/sessions", {}, "192.0.2.2")["id"]
 refused(request(f"/api/sessions/{second}"), "has ended")
 second = newer
+while request(f"/api/sessions/{second}")["busy"]:
+    time.sleep(0.5)
+refused(request("/api/sessions", {}, "192.0.2.3"), "every place in the demo is in use")
+time.sleep(32)
+assert "error" not in request(path), "a session in use ended"
+newer = request("/api/sessions", {}, "192.0.2.3")["id"]
+refused(request(f"/api/sessions/{second}"), "has ended")
+second = newer
 print("  a closed page gives its place to the next one: ok", flush=True)
 
 # Only the first session is looked at, so only the second one ends.
@@ -70,5 +79,5 @@ while time.time() - start < 150:
     assert "error" not in request(path), "a session in use ended"
     time.sleep(5)
 refused(request(f"/api/sessions/{second}"), "has ended")
-assert "id" in request("/api/sessions", {}, "192.0.2.3")
+assert "id" in request("/api/sessions", {}, "192.0.2.4")
 print("  idle session ended, and its place is free: ok")
