@@ -1,0 +1,58 @@
+# A private test chain for an unmodified Zakura release. It is a configured Testnet, not
+# Regtest, because Regtest headers carry a short Equihash solution and NEAR's light client
+# accepts only the 1,344-byte one. Proof of work is off, so `generate` mines at once.
+# chain.sh fills in @DATA@ and the ports.
+[network]
+listen_addr = "127.0.0.1:@P2P@"
+cache_dir = false
+initial_testnet_peers = []
+
+[network.zakura]
+listen_addr = "127.0.0.1:@ZAKURA_P2P@"
+
+[network.network]
+network_name = "NearPqDemo"
+network_magic = [110, 101, 97, 114]
+slow_start_interval = 0
+disable_pow = true
+allow_unshielded_coinbase_spends = true
+checkpoints = false
+
+[network.network.activation_heights]
+NU5 = 1
+NU6 = 103
+"NU6.1" = 103
+"NU6.2" = 103
+"NU6.3" = 103
+NU7 = 103
+NU8 = 103
+NU9 = 103
+
+# The NU6.1 activation block must pay out the lockbox, which its own deposit fills.
+[[network.network.funding_streams]]
+height_range = { start = 103, end = 1000000 }
+recipients = [{ receiver = "Deferred", numerator = 1 }]
+
+[[network.network.lockbox_disbursements]]
+address = "t2RnBRiqrN1nW4ecZs1Fj3WWjNdnSs4kiX8"
+amount = 1000000
+
+[state]
+cache_dir = "@DATA@/state"
+
+[rpc]
+listen_addr = "127.0.0.1:@RPC@"
+cookie_dir = "@DATA@"
+
+# Coins that anyone can spend, so funding a session needs no key.
+[mining]
+miner_address = "t2SRyAR26tXTnZHfpa3jPqeyYmxCbAZxUnh"
+
+[mempool]
+debug_enable_at_height = 0
+
+[consensus]
+checkpoint_sync = false
+
+[tracing]
+filter = "warn"

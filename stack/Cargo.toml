@@ -1,0 +1,20 @@
+[package]
+name = "near-pq-stack"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+base64 = "0.22"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+ureq = { version = "2", default-features = false }
+zcash_primitives = { version = "=8.0.0-alpha.2", package = "zakura-primitives", default-features = false, features = ["std", "backend-halo2"] }
+zcash_protocol = { version = "=8.0.0-alpha.2", package = "zakura-protocol", default-features = false, features = ["std"] }
+zcash_transparent = { version = "=8.0.0-alpha.2", package = "zakura-transparent", default-features = false, features = ["std"] }
+zcash_script = { version = "0.0.4", package = "zakura-zcash-script", default-features = false }
+
+[profile.release]
+debug = false
